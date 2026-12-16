@@ -1,0 +1,58 @@
+# Visual Syndicate
+
+React and Vite frontend, Express on Node.js, and PostgreSQL for project enquiries. The site includes Home, Projects, Devices, Team, Pricing, Contact and a protected Studio admin panel. All fonts and artwork are local. No third-party API subscription is required.
+
+## Run on your computer
+
+Install Node.js 22.14+ or 24 LTS. Open a terminal in the folder containing this README, then run
+
+```sh
+npm ci
+npm run setup
+npm run build
+npm start
+```
+
+Open http://localhost:3000. For development use `npm run dev` instead of the last two commands. Refresh after editing. Keep the dev server on your own computer. Run `npm test` to test the API against a separate temporary PostgreSQL database.
+
+## Studio admin
+
+Open /admin or select Studio admin in the footer. On Node, unlock with the generated ADMIN_API_KEY from .env over localhost or HTTPS. The panel keeps the key only in memory for that tab. Use Lock when finished. The admin pages work on phones and desktops.
+
+- Enquiries shows all submissions, newest first. Search by name, email, reference, service or brief. Select a submission to see its details and open a reply in your email application.
+- Team lets you publish a name, role, short biography and optional photograph. The first member is the lead profile.
+- Devices groups equipment by category. Clear Show sample label when confirming real inventory.
+- Projects accepts a cover image, project description, category and optional HTTPS link to a film or gallery. New projects appear first. The homepage features the first three, and the silent montage uses up to four.
+- Pricing takes an integer price in rupees and one deliverable per line. Changes also update the service options on the contact form. Past submissions keep their original service name.
+
+Choose Save changes to publish an edit. Removal requires confirmation and discards the attached upload. The server rejects outdated saves if another tab changed the catalogue first. Reload that tab before editing again.
+
+JPG, PNG and WebP files up to 15 MB are resized in the browser. Back up .uploads and PostgreSQL together. Use a persistent volume for uploads. Neither the content records nor enquiries are committed to source control.
+
+## Read project briefs
+
+Leave the server running. In a second terminal in the same directory run
+
+```sh
+npm run enquiries
+```
+
+This lists the latest 50 submissions as JSON. Use `npm run enquiries -- 50` for the next page. No email is sent automatically. Treat names, email addresses and briefs as private.
+
+The setup script creates a random 256-bit ADMIN_API_KEY in .env and preserves any existing .env. Use a password manager or hosting secret manager for production. Keep the key out of frontend builds, screenshots, source control and public URLs. Only enter it on the trusted admin page. To rotate the key, replace it in the server environment with a fresh 64-character random hexadecimal string and restart. Any clients must use the new key.
+
+- POST /api/enquiries accepts JSON with name, email, service and brief. The brief must be 10 to 3,000 characters. Allowed services are in src/catalog.js. Successful requests receive a UUID and timestamp.
+- GET /api/admin/enquiries?offset=0 requires X-API-Key and returns up to 50 enquiries. Missing or invalid keys receive HTTP 401. Each process limits submissions and failed admin authentication attempts independently to eight per minute per IP.
+- The private hosted preview and local Node app have separate data. The preview uses a Worker, D1 and R2. Open /admin as the owner while the site is private. The first signed-in admin session binds a stable account ID. Check that binding before enabling any other visitors. A hosted STUDIO_OWNER_ID override must refer to the platform’s site-scoped identity. The Node app uses PostgreSQL and the private read API. Switching databases does not transfer existing records.
+
+## PostgreSQL and deployment
+
+With DATABASE_URL blank, a single Node process runs embedded PostgreSQL via PGlite. Data is kept in .data. Preserve this folder across restarts and do not run multiple processes against it.
+
+For a public deployment create a PostgreSQL database and set DATABASE_URL in your host's secret manager. Use your provider's TLS configuration and a database role with access to create the initial table and index in server/schema.sql. Set ADMIN_API_KEY and PORT in the server environment. Run npm ci and npm run build, then npm start. Serve the Node app behind HTTPS. Only set TRUST_PROXY_HOPS when you know the number of trusted reverse proxies. Configure backups, edge rate limiting and a retention policy for enquiries before public use. Never serve the source directory as static files.
+
+## Artwork and motion
+
+The first run uses seed data from src/catalog.js. After the first edit the database is authoritative. The original logo, banner and poster are in public. The homepage collage and three labelled studies were generated for this design. Replace sample entries through Studio admin before a commercial launch.
+
+Motion is implemented in src/motion.jsx, src/Lens.jsx, src/optics.js and src/style.css. The Devices page shows an interactive 3D lens with a CSS alternative on devices without WebGL. The page shutter, waveform and layered lens were inspired by the supplied transition reference. The source video and its audio are not distributed.
