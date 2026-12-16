@@ -1,0 +1,206 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { openPostgres } from './postgres.js'
+import { api } from './api.js'
+
+const sample = {
+  name: "Alex O'Neil",
+  email: 'test@example.com',
+  service: 'Filmmaking',
+  brief: 'Short film for our launch.',
+}
+const send = (data, ctx) =>
+  api(
+    new Request('https://studio.test/api/enquiries', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      headers: { 'Content-Type': 'application/json' },
+    }),
+    ctx,
+  )
+const read = (ctx, key) =>
+  api(
+    new Request('https://studio.test/api/admin/enquiries', {
+      headers: key ? { 'x-api-key': key } : {},
+    }),
+    ctx,
+  )
+
+test('PostgreSQL stores a brief across restarts and only releases it with the configured key', async () => {
+  const dir = await mkdtemp(join(os.tmpdir(), 'vs-test-'))
+  const ctx = {
+    ip: 'test-save',
+    adminKey: randomBytes(32).toString('hex'),
+    db: await openPostgres(null, dir),
+  }
+  try {
+    const response = await send(sample, ctx)
+    assert.equal(response.status, 201)
+    const { id } = await response.json()
+    await ctx.db.close()
+    ctx.db = await openPostgres(null, dir)
+    assert.equal((await read(ctx)).status, 401)
+    assert.equal((await read(ctx, 'wrong')).status, 401)
+    assert.equal(
+      (await read({ ...ctx, adminKey: undefined }, ctx.adminKey)).status,
+      401,
+    )
+    const { enquiries } = await (await read(ctx, ctx.adminKey)).json()
+    assert.equal(enquiries.length, 1)
+    const { created, ...saved } = enquiries[0]
+    assert.deepEqual(saved, { ...sample, id })
+  } finally {
+    await ctx.db.close()
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+test('Invalid submissions are rejected before database access', async () => {
+  for (const extra of [
+    { email: 'invalid' },
+    { brief: 'Hi' },
+    { service: 'Unknown' },
+    { name: '  ' },
+  ]) {
+    assert.equal(
+      (await send({ ...sample, ...extra }, { ip: 'test-invalid' })).status,
+      400,
+    )
+  }
+  assert.equal(
+    (await send({ ...sample, brief: 'a'.repeat(18000) }, { ip: 'test-size' }))
+      .status,
+    413,
+  )
+})
+test('Excessive repeat submissions are throttled', async () => {
+  const ctx = { ip: 'test-limit', db: { insert: async () => {} } }
+  for (let i = 0; i < 8; i++)
+    assert.equal((await send(sample, ctx)).status, 201)
+  assert.equal((await send(sample, ctx)).status, 429)
+})
+test('admin can manage every section, search original enquiries and reject stale changes', async () => {
+  const db = await openPostgres(null, 'memory://')
+  const adminKey = randomBytes(32).toString('hex')
+  const media = new Map()
+  const ctx = {
+    ip: 'cms',
+    adminKey,
+    db,
+    media: {
+      get: (id) => media.get(id),
+      put: (id, b) => media.set(id, b),
+      delete: async (id) => media.delete(id),
+    },
+  }
+  const call = (path, method = 'GET', body, key = adminKey) =>
+    api(
+      new Request('https://studio.test/api/' + path, {
+        method,
+        headers: {
+          'x-api-key': key,
+          'x-studio-request': '1',
+          'Content-Type': 'application/json',
+        },
+        body: body && JSON.stringify(body),
+      }),
+      ctx,
+    )
+  const state = async () => (await call('catalog')).json()
+  const write = (kind, method, data) =>
+    call('admin/content/' + kind, method, data)
+  try {
+    assert.equal(
+      (
+        await call(
+          'admin/content/team',
+          'DELETE',
+          { version: 'initial', id: 'founder' },
+          'wrong',
+        )
+      ).status,
+      401,
+    )
+    assert.equal((await call('admin/session', 'POST')).status, 200)
+    await send(sample, ctx)
+    for (const [kind, entry] of Object.entries({
+      team: { name: 'Amit', role: 'Editor' },
+      devices: {
+        title: 'Test camera',
+        type: 'Camera',
+        text: 'For documentary shoots',
+      },
+      projects: {
+        title: 'Short Film',
+        type: 'Film',
+        text: 'Synopsis',
+        link: 'https://example.com/',
+      },
+      pricing: {
+        price: 16999,
+        name: 'Creative',
+        items: ['Editing'],
+        tagline: 'Test package',
+      },
+    })) {
+      const before = await state()
+      const photo =
+        kind === 'projects'
+          ? 'data:image/jpeg;base64,' +
+            Buffer.from([
+              255, 216, 255, 224, 0, 8, 0, 0, 0, 0, 255, 217,
+            ]).toString('base64')
+          : undefined
+      const create = await write(kind, 'POST', {
+        version: before.version,
+        entry,
+        photo,
+      })
+      assert.equal(create.status, 200)
+      const after = await state()
+      const row = after.content[kind].find(
+        (r) => !before.content[kind].some((s) => r.id === s.id),
+      )
+      assert.ok(row)
+      if (photo) assert.equal((await call(row.image.slice(5))).status, 200)
+      const body = {
+        version: after.version,
+        id: row.id,
+        entry: {
+          ...entry,
+          price: 12999,
+          role: 'Director',
+          text: 'Updated description',
+        },
+      }
+      assert.equal((await write(kind, 'PUT', body)).status, 200)
+      assert.equal((await write(kind, 'PUT', body)).status, 409)
+      const fresh = await state()
+      if (kind === 'pricing') {
+        assert.equal(fresh.content.pricing.at(-1).price, 12999)
+        assert.equal(
+          (await send({ ...sample, service: 'Creative' }, ctx)).status,
+          201,
+        )
+      }
+      assert.equal(
+        (await write(kind, 'DELETE', { id: row.id, version: fresh.version }))
+          .status,
+        200,
+      )
+      assert.deepEqual((await state()).content[kind], before.content[kind])
+    }
+    assert.equal(media.size, 0)
+    const inbox = await (await call('admin/enquiries?q=creative')).json()
+    assert.equal(inbox.total, 1)
+    assert.equal(inbox.enquiries[0].email, sample.email)
+    const paged = await (await call('admin/enquiries?limit=1&offset=1')).json()
+    assert.equal(paged.total, 2)
+    assert.equal(paged.enquiries.length, 1)
+  } finally {
+    await db.close()
+  }
+})

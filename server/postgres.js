@@ -1,0 +1,64 @@
+import { readFile } from 'node:fs/promises'
+
+export async function openPostgres(connectionString, folder = './.data') {
+  let engine
+  if (connectionString) {
+    const { Pool } = await import('pg')
+    engine = new Pool({
+      connectionString,
+      max: 8,
+      connectionTimeoutMillis: 8000,
+    })
+  } else {
+    const { PGlite } = await import('@electric-sql/pglite')
+    engine = new PGlite(folder)
+  }
+  const schema = await readFile(
+    new URL('./schema.sql', import.meta.url),
+    'utf8',
+  )
+  if (connectionString) await engine.query(schema)
+  else await engine.exec(schema)
+  return {
+    insert: (values) =>
+      engine.query(
+        'INSERT INTO enquiries(id,created,owner,name,email,service,brief) VALUES($1,$2,$3,$4,$5,$6,$7)',
+        values,
+      ),
+    readCatalog: async () =>
+      (
+        await engine.query(
+          "SELECT version,payload FROM studio WHERE id='catalog'",
+        )
+      ).rows[0],
+    saveCatalog: async (version, next, payload) => {
+      const result =
+        version === 'initial'
+          ? await engine.query(
+              "INSERT INTO studio(id,version,payload) VALUES('catalog',$1,$2) ON CONFLICT DO NOTHING RETURNING version",
+              [next, payload],
+            )
+          : await engine.query(
+              "UPDATE studio SET version=$1,payload=$2 WHERE id='catalog' AND version=$3 RETURNING version",
+              [next, payload, version],
+            )
+      return result.rows.length === 1
+    },
+    async inbox(offset, search, limit) {
+      const where =
+        "WHERE strpos(lower(name||' '||email||' '||service||' '||brief||' '||id::text), lower($1))>0"
+      const { rows } = await engine.query(
+        'SELECT id,created,name,email,service,brief FROM enquiries ' +
+          where +
+          ' ORDER BY created DESC,id DESC LIMIT $2 OFFSET $3',
+        [search, limit, offset],
+      )
+      const count = await engine.query(
+        'SELECT count(*) AS n FROM enquiries ' + where,
+        [search],
+      )
+      return { enquiries: rows, total: Number(count.rows[0].n) }
+    },
+    close: () => (connectionString ? engine.end() : engine.close()),
+  }
+}
