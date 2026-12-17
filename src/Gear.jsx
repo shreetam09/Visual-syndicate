@@ -1,0 +1,339 @@
+import React, { useState, useEffect, useRef } from 'react'
+import {
+  RotateCcw,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  Rotate3d,
+  Pause,
+  Play,
+  ZoomIn,
+  ZoomOut,
+  ExternalLink,
+} from 'lucide-react'
+import { modelFor } from './gearData'
+import { construct } from './gearMeshes'
+import { createView } from './turntable'
+
+function createRenderer(el, id) {
+  const mesh = construct(id)
+  const draw = createView(el, mesh)
+  const camera = id === 'zve10' || id === 'z50ii'
+  const size = { zve10: 158, z50ii: 187, n50: 154, t1770: 186, s35: 177 }[id]
+  return function (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) {
+    draw(
+      width,
+      height,
+      (camera ? 0.42 : 0.82) + angle + (camera ? 0.64 : 0.46) * spread,
+      (camera ? 0.235 : 0.34) + tilt,
+      spread,
+      size,
+      zoom,
+    )
+  }
+}
+
+const thumbnails = new Map()
+function Thumb({ model }) {
+  const [url, set] = useState(thumbnails.get(model.id))
+  useEffect(() => {
+    if (url) return
+    const id = requestAnimationFrame(() => {
+      if (!thumbnails.has(model.id)) {
+        const canvas = document.createElement('canvas')
+        createRenderer(canvas, model.id)(212, 168)
+        thumbnails.set(model.id, canvas.toDataURL('image/png'))
+      }
+      set(thumbnails.get(model.id))
+    })
+    return () => cancelAnimationFrame(id)
+  }, [model, url])
+  return <span className="gear-thumb">{url && <img src={url} alt="" />}</span>
+}
+function Stage({ model }) {
+  const canvas = useRef(),
+    controls = useRef()
+  const [expanded, setExpand] = useState(false),
+    [spin, setSpin] = useState(false),
+    [zoom, setZoom] = useState(false)
+  useEffect(() => {
+    const el = canvas.current
+    const render = createRenderer(el, model.id)
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let yaw = reduce.matches ? 0 : -0.34,
+      pitch = 0,
+      spread = 0,
+      scale = 1,
+      goal = 0,
+      goalScale = 1
+    let auto = false,
+      enter = !reduce.matches,
+      drag = null,
+      visible = true,
+      frame,
+      last = 0
+    function draw(t) {
+      const dt = last ? Math.min(64, t - last) : 16
+      last = t
+      const ease = reduce.matches ? 1 : 1 - Math.exp(-dt / 108)
+      if (enter) {
+        yaw += -yaw * ease * 0.67
+        if (Math.abs(yaw) < 0.003) {
+          yaw = 0
+          enter = false
+        }
+      }
+      if (auto) yaw += 0.00046 * dt
+      spread += (goal - spread) * ease
+      scale += (goalScale - scale) * ease
+      const changing =
+        enter ||
+        auto ||
+        Math.abs(goal - spread) > 0.004 ||
+        Math.abs(goalScale - scale) > 0.004
+      const w = el.clientWidth,
+        h = el.clientHeight
+      if (!w || !h) return
+      const dpr = Math.min(
+        changing || drag ? 1 : 2,
+        (changing || drag ? 510 : 1120) / Math.max(w, h),
+      )
+      render(
+        Math.round(w * dpr),
+        Math.round(h * dpr),
+        yaw,
+        pitch,
+        spread,
+        scale,
+      )
+      if (visible && changing) frame = requestAnimationFrame(draw)
+    }
+    function schedule() {
+      cancelAnimationFrame(frame)
+      if (visible) frame = requestAnimationFrame(draw)
+    }
+    const stop = () => {
+      auto = false
+      enter = false
+      setSpin(false)
+    }
+    const clamp = (v) => Math.max(-1.35, Math.min(0.99, v))
+    controls.current = {
+      begin(e) {
+        if (!e.isPrimary || e.button !== 0) return
+        stop()
+        el.setPointerCapture(e.pointerId)
+        drag = [e.clientX, e.clientY, yaw, pitch]
+      },
+      move(e) {
+        if (!drag || !el.hasPointerCapture(e.pointerId)) return
+        yaw = drag[2] + ((e.clientX - drag[0]) * 5.2) / el.clientWidth
+        pitch = clamp(drag[3] + ((e.clientY - drag[1]) * 3) / el.clientHeight)
+        schedule()
+      },
+      end() {
+        drag = null
+        schedule()
+      },
+      step(x, y = 0) {
+        stop()
+        yaw += x
+        pitch = clamp(pitch + y)
+        schedule()
+      },
+      spin() {
+        enter = false
+        auto = !auto
+        setSpin(auto)
+        schedule()
+      },
+      expand() {
+        goal = 1 - goal
+        setExpand(!!goal)
+        schedule()
+      },
+      zoom() {
+        goalScale = goalScale === 1 ? 1.17 : 1
+        setZoom(goalScale > 1)
+        schedule()
+      },
+      reset() {
+        stop()
+        yaw = pitch = goal = 0
+        goalScale = 1
+        setExpand(false)
+        setZoom(false)
+        schedule()
+      },
+    }
+    const sizing = new ResizeObserver(schedule)
+    sizing.observe(el)
+    const observer = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting
+      schedule()
+    })
+    observer.observe(el)
+    reduce.addEventListener('change', schedule)
+    schedule()
+    return () => {
+      cancelAnimationFrame(frame)
+      sizing.disconnect()
+      observer.disconnect()
+      reduce.removeEventListener('change', schedule)
+    }
+  }, [model.id])
+  const act = (method, ...args) => controls.current?.[method](...args)
+  function keydown(e) {
+    const keys = {
+      ArrowLeft: [-0.28],
+      ArrowRight: [0.28],
+      ArrowUp: [0, -0.21],
+      ArrowDown: [0, 0.21],
+    }
+    if (Object.hasOwn(keys, e.key)) {
+      e.preventDefault()
+      act('step', ...keys[e.key])
+    }
+    if (e.key === 'Home') act('reset')
+  }
+  return (
+    <div className="gear-stage">
+      <div className="gear-halo" aria-hidden="true" />
+      <div className="viewer-tag">
+        <Rotate3d size={18} />
+        Interactive 3D
+      </div>
+      <div className="stage-tools">
+        <button
+          aria-label={zoom ? 'Zoom out' : 'Zoom in'}
+          title={zoom ? 'Zoom out' : 'Zoom in'}
+          onClick={() => act('zoom')}
+        >
+          {zoom ? <ZoomOut /> : <ZoomIn />}
+        </button>
+        <button
+          aria-label="Reset view"
+          title="Reset view"
+          onClick={() => act('reset')}
+        >
+          <RotateCcw />
+        </button>
+      </div>
+      <canvas
+        tabIndex={0}
+        aria-label={
+          model.title +
+          ' 3D illustration. Drag or use arrow keys to rotate. Home resets.'
+        }
+        ref={canvas}
+        onPointerDown={(e) => act('begin', e)}
+        onPointerMove={(e) => act('move', e)}
+        onLostPointerCapture={() => act('end')}
+        onKeyDown={keydown}
+      />
+      <div className="view-controls">
+        <button aria-label="Rotate left" onClick={() => act('step', -0.42)}>
+          <ChevronLeft />
+        </button>
+        <button
+          className="turn"
+          aria-label={spin ? 'Pause rotation' : 'Start rotation'}
+          aria-pressed={spin}
+          onClick={() => act('spin')}
+        >
+          {spin ? <Pause /> : <Play />}
+          <span>{spin ? 'Pause' : 'Spin'}</span>
+        </button>
+        <button aria-label="Rotate right" onClick={() => act('step', 0.42)}>
+          <ChevronRight />
+        </button>
+        <button
+          className="explode"
+          aria-pressed={expanded}
+          onClick={() => act('expand')}
+        >
+          <Layers />
+          {expanded ? 'Reassemble' : 'Exploded view'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default function Gear({ items }) {
+  const [selected, pick] = useState(null)
+  const active = items.find((x) => x.id === selected) || items[0]
+  const model = modelFor(active)
+  return (
+    <section className="gear-display" aria-label="Camera and lens collection">
+      <div className="gear-panels">
+        <Stage key={model.id} model={model} />
+        <div className="gear-info" key={'info-' + active.id} aria-live="polite">
+          <div className="gear-category">{model.family}</div>
+          <h2>{active.title}</h2>
+          <p>{active.text}</p>
+          <dl>
+            {model.specs.map(([name, value]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <a
+            className="gear-source"
+            href={model.source}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Manufacturer specifications <ExternalLink size={15} />
+          </a>
+        </div>
+      </div>
+      <div className="gear-picker" role="group" aria-label="Select a 3D model">
+        {items.map((row) => {
+          const m = modelFor(row)
+          return (
+            <button
+              key={row.id}
+              aria-label={row.title}
+              aria-pressed={active.id === row.id}
+              onClick={(e) => {
+                pick(row.id)
+                const button = e.currentTarget,
+                  strip = button.parentElement
+                if (strip.scrollWidth > strip.clientWidth)
+                  strip.scrollTo({
+                    left:
+                      button.offsetLeft -
+                      strip.offsetLeft -
+                      (strip.clientWidth - button.clientWidth) / 2,
+                    behavior: matchMedia('(prefers-reduced-motion: reduce)')
+                      .matches
+                      ? 'instant'
+                      : 'smooth',
+                  })
+              }}
+            >
+              {row.image ? (
+                <span className="gear-thumb">
+                  <img src={row.image} alt="" />
+                </span>
+              ) : (
+                <Thumb model={m} />
+              )}
+              <span>
+                <small>{m.brand}</small>
+                <b>{m.label}</b>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="model-note">
+        Drag to rotate or use the arrow keys. The 3D views illustrate the
+        exterior and show simplified layers.
+      </p>
+    </section>
+  )
+}

@@ -20,7 +20,9 @@ import {
 } from 'lucide-react'
 import '@fontsource/anton/latin-400.css'
 import './style.css'
-import Lens from './Lens'
+import './gear.css'
+import { modelFor } from './gearData'
+const Gear = React.lazy(() => import('./Gear'))
 import { shutter, WaveInvite, Star, useMotion, transition } from './motion'
 import { servicesFor } from './catalog'
 import Admin from './Admin'
@@ -390,7 +392,7 @@ function Page({ label, first, last, children, description }) {
   return (
     <>
       <section className="wrap page">
-        <div className={last === '& gear' ? 'device-title' : ''}>
+        <div>
           <div>
             <Eyebrow>{label}</Eyebrow>
             <h1>
@@ -398,7 +400,6 @@ function Page({ label, first, last, children, description }) {
             </h1>
             <p className="desc">{description}</p>
           </div>
-          {last === '& gear' && <Lens />}
         </div>
         {children}
       </section>
@@ -452,44 +453,71 @@ function Devices() {
     Lighting: Sun,
     Sound: Mic,
   }
+  const filtered = devices.filter((d) => filter === 'All' || d.type === filter)
+  const items = filtered.filter(modelFor),
+    other = filtered.filter((d) => !modelFor(d))
   return (
-    <Page
-      label="Behind the camera"
-      first="Devices"
-      last="& gear"
-      description="Explore equipment by category. We’ll confirm the kit and availability when planning your shoot."
-    >
-      <Filters
-        value={filter}
-        onChange={set}
-        items={devices.map((d) => d.type)}
-      />
-      <div className="equipment">
-        {devices.length === 0 && <p>Contact us to plan your kit.</p>}
-        {devices
-          .filter((d) => filter === 'All' || d.type === filter)
-          .map(({ id, type, title, text, image, sample }) => {
-            const Icon = Object.hasOwn(icons, type) ? icons[type] : Camera
-            return (
-              <article key={id}>
-                {image ? (
-                  <img className="gear-photo" src={image} alt={title} />
-                ) : (
-                  <Icon size={34} />
-                )}
-                <div>
-                  <small>
-                    {type}
-                    {sample ? ' · Sample' : ''}
-                  </small>
-                  <h3>{title}</h3>
-                  <p>{text}</p>
-                </div>
-              </article>
-            )
-          })}
-      </div>
-    </Page>
+    <>
+      <section className="wrap gear-page">
+        <div className="gear-head">
+          <div>
+            <Eyebrow>Behind the camera</Eyebrow>
+            <h1>
+              Devices <em>& gear</em>
+            </h1>
+          </div>
+          <Filters
+            value={filter}
+            onChange={set}
+            items={devices.map((d) => d.type)}
+          />
+        </div>
+        {items.length > 0 && (
+          <React.Suspense
+            fallback={
+              <p className="load-gear" role="status">
+                Loading 3D models…
+              </p>
+            }
+          >
+            <Gear items={items} />
+          </React.Suspense>
+        )}
+        {!devices.length && <p>Contact us to plan your kit.</p>}
+        {other.length > 0 && (
+          <div className="other-gear">
+            {items.length > 0 && (
+              <h2>
+                More <em>equipment</em>
+              </h2>
+            )}
+            <div className="equipment">
+              {other.map(({ id, type, title, text, image, sample }) => {
+                const Icon = Object.hasOwn(icons, type) ? icons[type] : Camera
+                return (
+                  <article key={id}>
+                    {image ? (
+                      <img className="gear-photo" src={image} alt={title} />
+                    ) : (
+                      <Icon size={34} />
+                    )}
+                    <div>
+                      <small>
+                        {type}
+                        {sample ? ' · Sample' : ''}
+                      </small>
+                      <h3>{title}</h3>
+                      <p>{text}</p>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+      <Invite />
+    </>
   )
 }
 function Team() {

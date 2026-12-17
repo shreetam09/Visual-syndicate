@@ -1,0 +1,544 @@
+import {
+  BoxGeometry,
+  CylinderGeometry,
+  CircleGeometry,
+  RingGeometry,
+  PlaneGeometry,
+  TorusGeometry,
+  Matrix4,
+  Euler,
+} from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+const pi = Math.PI,
+  tau = pi * 2
+const black = [15, 15, 16, 0.2],
+  charcoal = [32, 33, 36, 0.46, 4],
+  metal = [46, 47, 49, 0.8, 5],
+  rubber = [34, 34, 32, 0.2, 19],
+  seam = [6, 6, 6, 0.14],
+  silver = [172, 172, 170, 1.75],
+  steel = [79, 82, 85, 1.2],
+  gold = [204, 154, 66, 1],
+  red = [218, 36, 29, 0.36],
+  white = [236, 234, 226, 0.25]
+function texture(w, h, draw) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')
+  draw(ctx, w, h)
+  return [0, 0, 0, 0, 0, ctx.getImageData(0, 0, w, h)]
+}
+function lettering(str, style = 'bold 90px Arial', color = '#eeeae1') {
+  return texture(512, 120, (ctx, w, h) => {
+    ctx.fillStyle = color
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = style
+    ctx.scale(w / (ctx.measureText(str).width + 8), 1.13)
+    ctx.fillText(str, (ctx.measureText(str).width + 8) * 0.5, 55)
+  })
+}
+function glass(color) {
+  return texture(420, 420, (ctx, w) => {
+    const grad = ctx.createRadialGradient(210, 210, 0, 210, 210, 210)
+    ;[
+      '#020307',
+      '#151125',
+      '#060610',
+      '#0e252a',
+      '#233738',
+      '#0c131e',
+      '#07101c',
+      '#282632',
+      '#524536',
+      '#131718',
+      '#030405',
+    ].forEach((c, i) => grad.addColorStop(i / 10, c))
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, w, w)
+    const glow = (x, y, r, t) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+      g.addColorStop(0, t)
+      g.addColorStop(1, '#0000')
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, w, w)
+    }
+    glow(105, 92, 192, color)
+    glow(326, 300, 132, '#a750c499')
+    glow(149, 143, 32, '#cfffee92')
+    ctx.fillStyle = '#040508'
+    ctx.beginPath()
+    ctx.arc(210, 210, 56, 0, tau)
+    ctx.fill()
+    glow(204, 208, 60, '#3d5fa055')
+    ctx.translate(210, 210)
+    ctx.rotate(-0.63)
+    for (const [i, r, t] of [
+      [0, 177, 0.34],
+      [1, 137, 0.24],
+      [2, 124, 0.15],
+    ]) {
+      ctx.strokeStyle = 'rgba(201,255,250,' + t + ')'
+      ctx.lineWidth = 13 - i * 4
+      ctx.beginPath()
+      ctx.arc(0, 0, r, -2.03, -1.27)
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#fffbd0cc'
+    ctx.fillRect(-26, -87, 12, 10)
+    ctx.fillRect(-9, -87, 12, 10)
+    ctx.fillStyle = '#ffffff95'
+    ctx.fillRect(-4, -45, 9, 8)
+    ctx.strokeStyle = '#fcd3a089'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(0, 0, 165, 0.94, 1.96)
+    ctx.stroke()
+  })
+}
+function rimLettering(words) {
+  return texture(700, 700, (ctx) => {
+    ctx.translate(350, 350)
+    ctx.fillStyle = '#e7e6df'
+    ctx.textAlign = 'center'
+    ctx.font = '600 24px Arial'
+    for (const line of words) {
+      ctx.save()
+      ctx.rotate((-0.048 * (line.length - 1)) / 2)
+      for (const ch of line) {
+        ctx.fillText(ch, 0, -302)
+        ctx.rotate(0.048)
+      }
+      ctx.restore()
+      ctx.rotate(pi)
+    }
+  })
+}
+export function construct(id) {
+  const objects = []
+  let slide = 0
+  function add(g, x, y, z, m, rx = 0, ry = 0, rz = 0) {
+    if (rx || ry || rz)
+      g.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(rx, ry, rz)))
+    g.translate(x, y, z)
+    objects.push({ geometry: g, paint: m, slide })
+  }
+  function box(x, y, z, w, h, d, m, r = 0, rx = 0, ry = 0, rz = 0) {
+    add(
+      r
+        ? new RoundedBoxGeometry(w, h, d, r >= 2 ? 3 : 1, r)
+        : new BoxGeometry(w, h, d),
+      x,
+      y,
+      z,
+      m,
+      rx,
+      ry,
+      rz,
+    )
+  }
+  function cylinder(x, y, z, r, d, m, axis = 'z', r2 = r, segments = 72) {
+    add(
+      new CylinderGeometry(r, r2, d, segments),
+      x,
+      y,
+      z,
+      m,
+      axis === 'z' ? pi / 2 : 0,
+      0,
+      axis === 'x' ? pi / 2 : 0,
+    )
+  }
+  function disk(x, y, z, r, m, back = false) {
+    add(new CircleGeometry(r, 72), x, y, z, m, 0, back ? pi : 0)
+  }
+  function ring(x, y, z, inner, outer, m) {
+    add(new RingGeometry(inner, outer, 96), x, y, z, m)
+  }
+  function edge(x, y, z, r, t, m) {
+    add(new TorusGeometry(r, t, 7, 80), x, y, z, m)
+  }
+  function face(x, y, z, w, h, paint, rx = 0, ry = 0, rz = 0) {
+    add(new PlaneGeometry(w, h), x, y, z, paint, rx, ry, rz)
+  }
+  function dial(x, y, z, r, h, count = 36) {
+    cylinder(x, y, z, r, h, black, 'y')
+    for (let i = 0; i < count; i++) {
+      const a = (i * tau) / count
+      box(
+        x + Math.sin(a) * r,
+        y,
+        z + Math.cos(a) * r,
+        0.8,
+        h * 0.94,
+        0.64,
+        metal,
+        0,
+        0,
+        a,
+      )
+    }
+    cylinder(x, y + h / 2, z, r - 0.4, 0.55, metal, 'y')
+    cylinder(x, y + h / 2 + 0.3, z, r - 1.4, 0.32, charcoal, 'y')
+  }
+  function screw(x, y, z, r) {
+    cylinder(x, y, z, r, 0.4, steel, 'z', r, 16)
+    box(x, y, z + 0.26, r * 1.58, r * 0.29, 0.22, seam, 0, 0, 0, 0.3)
+    box(x, y, z + 0.26, r * 0.29, r * 1.58, 0.22, seam, 0, 0, 0, 0.3)
+  }
+  function lensMount(x, y, z, r) {
+    cylinder(x, y, z, r + 1.35, 4.5, charcoal)
+    cylinder(x, y, z + 2.55, r + 0.7, 0.95, steel)
+    edge(x, y, z + 3.1, r, 0.64, silver)
+    ring(x, y, z + 3.19, r - 4.3, r, silver)
+    disk(x, y, z + 3.2, r - 4.25, seam)
+    edge(x, y, z + 3.38, r - 4.34, 0.38, black)
+    edge(x, y, z + 3.22, r - 5.7, 0.28, metal)
+    for (let i = 0; i < 6; i++) {
+      const a = (i * pi) / 3 + 0.23
+      screw(
+        x + (r - 2.1) * Math.cos(a),
+        y + (r - 2.1) * Math.sin(a),
+        z + 3.28,
+        1.06,
+      )
+    }
+    box(x, y, z + 3.4, 31, 22, 0.38, black, 0.6)
+    box(x, y, z + 3.62, 24.4, 16.6, 0.24, steel, 0.22)
+    face(
+      x,
+      y,
+      z + 3.8,
+      23.5,
+      15.65,
+      texture(220, 155, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, w, h)
+        ;[
+          '#e15eb6',
+          '#635aa7',
+          '#11798a',
+          '#133345',
+          '#12434e',
+          '#bf6cbc',
+        ].forEach((c, i) => g.addColorStop(i / 5, c))
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = '#d0e7fe22'
+        for (let i = 0; i < w; i += 5) ctx.fillRect(i, 0, 1, h)
+      }),
+    )
+    for (let i = -5; i < 6; i++) {
+      const a = i * 0.103
+      const R = r - 7.8
+      cylinder(
+        x + Math.sin(a) * R,
+        y - Math.cos(a) * R,
+        z + 3.6,
+        0.51,
+        0.5,
+        gold,
+        'z',
+        0.45,
+        10,
+      )
+    }
+    cylinder(x - r * 0.69, y + r * 0.83, z + 2, 0.93, 1.4, white)
+  }
+  function rear(nikon) {
+    const w = nikon ? 127 : 115
+    slide = -13
+    box(10, -5, -16.5, 79, 54, 5, black, 2)
+    box(10, -5, -19, 75, 50, 1.2, charcoal, 1)
+    face(
+      10,
+      -5,
+      -19.7,
+      70,
+      44,
+      texture(490, 308, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, w, h)
+        g.addColorStop(0, '#313941')
+        g.addColorStop(1, '#090b0c')
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, w, h)
+        ctx.strokeStyle = '#e4dacd66'
+        ctx.lineWidth = 1.2
+        for (let i = 1; i < 3; i++) {
+          ctx.strokeRect((i * w) / 3, 0, 0.2, h)
+          ctx.strokeRect(0, (i * h) / 3, w, 0.2)
+        }
+        ctx.fillStyle = 'white'
+        ctx.font = 'bold 19px Arial'
+        ctx.fillText('M    4K    AF-C', 16, 29)
+        ctx.fillText('1/125       F2.8       ISO 400', 17, 290)
+        ctx.fillText('STBY', 396, 29)
+        ctx.strokeStyle = '#feb500'
+        ctx.lineWidth = 3
+        ctx.strokeRect(210, 126, 70, 56)
+      }),
+      0,
+      pi,
+    )
+    slide = 0
+    const x = -w / 2 + 14
+    cylinder(x, -6, -16, 10, 3, black)
+    edge(x, -6, -17.4, 8.9, 0.7, steel)
+    cylinder(x, -6, -17, 4.8, 3, metal)
+    face(x, -6, -18.7, 6, 3, lettering('OK'), 0, pi)
+    for (const i of [-1, 1])
+      for (const j of [-1, 1]) {
+        cylinder(x + 7 * i, 12 * j - 5 * j * j + 7 * j, -16, 3.7, 2.6, metal)
+      }
+    face(x - 7, 14, -17.4, 6, 2.8, lettering('MENU'), 0, pi)
+    face(x + 7, 14, -17.4, 5.8, 2.7, lettering('DISP'), 0, pi)
+    box(w / 2 - 6, -3, -16, 4, 42, 3.5, black, 1)
+    if (nikon) {
+      box(7, 32, -20, 33, 23, 13, rubber, 3)
+      box(7, 32, -27, 25, 15, 2, black, 1.2)
+      box(7, 32, -28, 17, 10, 1, [22, 36, 47, 1.8], 0.4)
+    }
+  }
+  function camera(nikon) {
+    const w = nikon ? 127 : 115.2
+    const gx = nikon ? -47 : -43
+    const base = nikon ? -6 : 0
+    const h = nikon ? 73 : 58
+    const center = nikon ? 8 : 9
+    box(0, base, -0.2, w, h, 30, charcoal, 4)
+    box(0, base - h / 2 + 3, 0, w - 0.45, 6, 29, black, 1.6)
+    box(0, base + h / 2 - 6, 0, w + 0.28, 12, 30.5, metal, 2.8)
+    box(0, base + h / 2 - 11, 0.1, w - 0.3, 0.65, 30.5, seam)
+    box(
+      gx,
+      base,
+      nikon ? 12 : 6,
+      nikon ? 33 : 29,
+      h,
+      nikon ? 52 : 40,
+      rubber,
+      nikon ? 9 : 7.5,
+    )
+    box(
+      gx,
+      base + h / 2 - 7,
+      nikon ? 12 : 6,
+      nikon ? 33 : 29,
+      15,
+      nikon ? 51 : 40,
+      charcoal,
+      6,
+    )
+    box(
+      gx,
+      base - h / 2 + 3,
+      nikon ? 12 : 6,
+      nikon ? 30 : 25,
+      5.5,
+      nikon ? 45 : 35,
+      black,
+      2.4,
+    )
+    const top = base + h / 2
+    cylinder(gx + 3, top, nikon ? 23 : 15, 8.4, 3, black, 'y')
+    cylinder(gx + 3, top + 1.6, nikon ? 23 : 15, 6.8, 1.5, steel, 'y')
+    cylinder(gx + 3, top + 2.7, nikon ? 23 : 15, 5.8, 1.05, metal, 'y')
+    cylinder(gx + 15, top + 1, 5, 4.1, 2, black, 'y')
+    cylinder(gx + 15, top + 2, 5, 3.1, 0.5, red, 'y')
+    dial(gx, top, -6, 9, 5)
+    for (let i of [-1, 1]) {
+      const sx = i * (w / 2 - 0.4)
+      box(sx, top - 9, -4, 5.2, 6.5, 11, steel, 1)
+      box(sx, top - 9, -4, 5.5, 3, 5, seam, 0.6)
+    }
+    if (nikon) {
+      box(7, 30, 1, 43, 19, 39, charcoal, 5)
+      box(7, 39, 1, 36, 14, 37, metal, 4)
+      box(7, 45, 1, 31, 7, 34, charcoal, 2.8)
+      box(7, 36, 19.6, 34, 13, 3, black, 1.4)
+      face(7, 36, 21.3, 25.5, 8.6, lettering('Nikon', 'italic 1000 96px Arial'))
+      box(49, -6, 14, 25, 48, 4, rubber, 1.7)
+      face(49, 20.6, 15.6, 17, 6, lettering('Z50II', 'italic bold 92px Arial'))
+      box(gx + 3, 14, 37.2, 21, 2.8, 2.3, red, 1, 0, 0, 0.14)
+      dial(44, 32, -1.5, 11.2, 6, 49)
+      for (const i of [0, 1, 2, 3, 4, 5, 6, 7]) {
+        const a = (i * pi) / 4
+        face(
+          44 + 7 * Math.sin(a),
+          35.6,
+          -1.5 + 7 * Math.cos(a),
+          3,
+          3,
+          lettering('MASPU123'[i]),
+          -pi / 2,
+          0,
+          a,
+        )
+      }
+      for (const yy of [-12, 2]) box(-28, yy, 17, 4, 8, 6, metal, 1.6)
+      cylinder(44, -20, 17, 4, 4, black)
+      cylinder(-22, 18, 16, 2.65, 2.5, [45, 40, 25, 1])
+    } else {
+      face(40, 23.4, 15.6, 23.5, 6.4, lettering('SONY', '900 94px Georgia'))
+      face(43, 9, 15.2, 9, 9, lettering('α', 'bold 105px Arial'))
+      face(43, -20, 15.25, 18, 3.5, lettering('ZV-E10'))
+      cylinder(39, -7, 15.6, 3.1, 2.7, black)
+      cylinder(-18, 22, 16, 2, 1.8, [100, 55, 27, 1])
+      box(3, 29, 0.5, 29, 1.2, 15, black, 0.5)
+      for (let i = -8; i <= 8; i++)
+        box(3 + 1.5 * i, 29.75, 0.5, 0.65, 0.4, 13, steel)
+      for (const xx of [-15, -6]) cylinder(xx, 29, -8, 3.5, 2.2, black, 'y')
+    }
+    const sx = nikon ? 7 : 36,
+      ty = nikon ? 48 : 29
+    box(sx, ty, -2, 21, 2.1, 21, black, 0.8)
+    for (let i of [-1, 1])
+      box(sx + 9 * i, ty + 1.15, -2, 3, 1.4, 19, steel, 0.3)
+    for (let i = -3; i < 4; i++)
+      box(sx + i * 1.45, ty + 1.08, 5, 0.7, 0.38, 2.6, gold)
+    slide = 17
+    lensMount(center, nikon ? -5 : -1, 17, nikon ? 32.5 : 26.1)
+    slide = 0
+    for (let i = 0; i < 3; i++) box(w / 2, 6 - i * 11, 0, 1, 9, 19, black, 0.4)
+    rear(nikon)
+  }
+  function optic(model) {
+    const tam = model === 't1770',
+      nik = model === 'n50'
+    const length = nik ? 86.5 : tam ? 119.3 : 111.5,
+      R = nik ? 37.25 : tam ? 37.3 : 37.75
+    const start = -length / 2
+    function body(from, to, r, mat, back = r) {
+      cylinder(
+        0,
+        0,
+        start + (from + to) * 0.5,
+        r,
+        to - from,
+        mat,
+        'z',
+        back,
+        96,
+      )
+    }
+    function bevel(z, r, thick, m) {
+      edge(0, 0, start + z, r, thick, m)
+    }
+    function ribbed(from, to, r, num) {
+      body(from, to, r - 0.2, black)
+      for (let i = 0; i < num; i++) {
+        const a = (i * tau) / num
+        box(
+          Math.cos(a) * r,
+          Math.sin(a) * r,
+          start + (from + to) / 2,
+          0.76,
+          1.2,
+          to - from - 0.3,
+          rubber,
+          0,
+          0,
+          0,
+          a,
+        )
+      }
+      bevel(from, r - 0.2, 0.45, charcoal)
+      bevel(to, r - 0.2, 0.45, charcoal)
+    }
+    function barrelText(z, r, w, h, str, angle = -2.14) {
+      const arc = w / r
+      const g = new CylinderGeometry(r, r, h, 44, 1, true, angle - arc / 2, arc)
+      // CylinderGeometry runs from back to front along the optical axis.
+      g.rotateX(pi / 2)
+      add(g, 0, 0, start + z, lettering(str))
+    }
+    slide = -34
+    body(0, 5, nik ? 30.8 : 26.3, silver)
+    disk(0, 0, start - 0.25, 23, black, true)
+    disk(0, 0, start - 0.35, 15, glass('#5974a3ca'), true)
+    for (let i = -6; i < 6; i++) {
+      const a = i * 0.11
+      box(
+        20 * Math.sin(a),
+        20 * Math.cos(a),
+        start - 0.32,
+        1.3,
+        3,
+        0.32,
+        gold,
+        0,
+        0,
+        0,
+        -a,
+      )
+    }
+    body(5, 9, nik ? 35 : 30, metal)
+    bevel(7, nik ? 35 : 30, 0.58, nik ? black : silver)
+    slide = -13
+    if (nik) {
+      body(9, 18, 36, charcoal, 35)
+      ribbed(18, 28, 36, 131)
+      body(28, 45, 36.8, charcoal)
+      barrelText(36.6, 37.02, 35, 5, 'NIKKOR   50/1.4')
+      slide = 12
+      ribbed(45, 72, 36.9, 168)
+      body(72, 76, R, metal)
+    } else if (tam) {
+      body(9, 22, 35.5, charcoal, 30)
+      bevel(12, 31.6, 0.9, [177, 154, 123, 1])
+      ribbed(22, 36, 35.8, 140)
+      body(36, 64, 36.7, charcoal)
+      barrelText(45, 37, 33, 5.1, 'TAMRON')
+      barrelText(57, 37, 68, 4.2, '17   24   35   50   70')
+      bevel(62, 36.5, 0.6, seam)
+      slide = 12
+      ribbed(64, 104, 37, 156)
+      body(104, 108, R, black)
+    } else {
+      body(9, 17, 34, charcoal, 30)
+      body(17, 31, 35.5, black)
+      barrelText(26, 35.75, 73, 4, 'A    16   11   8   5.6   4   2   1.4')
+      ribbed(17, 21, 35.6, 124)
+      body(31, 59, R, charcoal)
+      barrelText(45, 38, 30, 5.8, 'SIGMA')
+      barrelText(53, 38, 36, 3.1, '35mm F1.4 DG DN')
+      cylinder(-38, 0, start + 50, 4.4, 2.3, black, 'x')
+      box(-37, 0, start + 37, 3, 11, 6, metal, 1)
+      box(-39, 1, start + 37, 2, 5, 5, black, 0.5)
+      slide = 12
+      bevel(59, R - 0.3, 0.6, steel)
+      ribbed(60, 96, 37.25, 174)
+      body(96, 100, R, metal)
+    }
+    slide = 35
+    const end = nik ? 76 : tam ? 108 : 100
+    body(end, length - 0.4, R - 0.35, black)
+    bevel(end + 1, R - 0.4, 0.55, steel)
+    bevel(length - 0.64, R - 0.78, 0.8, metal)
+    body(length - 1, length, R - 1, seam)
+    const radius = nik ? 23 : tam ? 24.7 : 26
+    for (let i = 0; i < 4; i++)
+      bevel(
+        length + 0.1,
+        radius + 0.9 + i * 1.15,
+        0.46,
+        i === 0 ? steel : charcoal,
+      )
+    const writing = nik
+      ? ['NIKKOR  Z  50mm  1:1.4', 'NIKON    Ø62']
+      : tam
+        ? ['TAMRON   17–70mm   F/2.8', 'Di III-A   VC   RXD   Ø67']
+        : ['SIGMA   35mm   1:1.4   DG DN', 'ART    Ø67']
+    face(0, 0, start + length + 0.56, 2 * R, 2 * R, rimLettering(writing))
+    disk(
+      0,
+      0,
+      start + length + 0.72,
+      radius,
+      glass(tam ? '#649abdca' : nik ? '#65a4c9c2' : '#759b80d6'),
+    )
+  }
+  if (id === 'zve10' || id === 'z50ii') camera(id === 'z50ii')
+  else optic(id)
+  return objects
+}
