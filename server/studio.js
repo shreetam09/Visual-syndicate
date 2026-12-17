@@ -1,3 +1,4 @@
+import { withStudioGear } from '../src/gearData.js'
 import { initialCatalog } from '../src/catalog.js'
 
 export const respond = (status, data) =>
@@ -12,8 +13,11 @@ const fail = (status, error) => respond(status, { error })
 export async function catalog(db) {
   const row = await db.readCatalog()
   return row
-    ? { version: row.version, content: JSON.parse(row.payload) }
-    : { version: 'initial', content: structuredClone(initialCatalog) }
+    ? { version: row.version, content: withStudioGear(JSON.parse(row.payload)) }
+    : {
+        version: 'initial',
+        content: withStudioGear(structuredClone(initialCatalog)),
+      }
 }
 const conflict = () =>
   fail(
