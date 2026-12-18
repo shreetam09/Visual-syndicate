@@ -89,17 +89,17 @@ export const devices = [
   [
     'Motion',
     'Three-axis gimbal',
-    'For steady walk-throughs and moving product shots.',
+    'A gimbal steadies the camera as the operator walks. Use it for smooth venue tours, tracking shots or a slow move around a product.',
   ],
   [
     'Lighting',
     'Bi-colour LED and softbox',
-    'For soft, controllable light in interviews and product setups.',
+    'The LED matches warm indoor light or cooler daylight. The softbox spreads that light to soften shadows on faces and reduce harsh reflections on products.',
   ],
   [
     'Sound',
     'Wireless lavalier kit',
-    'For close dialogue and interviews on location.',
+    'Clip a small microphone near the speaker’s collar to keep their voice clear as they move. Useful for interviews, presentations and walking tours.',
   ],
 ]
 

@@ -8,7 +8,7 @@ const originalModels = [
     brand: 'Sony',
     family: 'Mirrorless camera',
     mount: 'Sony E',
-    text: 'A compact camera for vlogs, product demos and interviews. The side-opening screen lets a presenter check the framing while recording.',
+    text: 'For solo vlogs and product demos. The flip-out screen lets you check your framing while you speak or hold a product up to the lens.',
     specs: [
       ['Sensor', '24.2 MP APS-C'],
       ['Video', '4K up to 30p'],
@@ -26,7 +26,7 @@ const originalModels = [
     brand: 'Nikon',
     family: 'Mirrorless camera',
     mount: 'Nikon Z',
-    text: 'The Z50II pairs a deep grip with an electronic viewfinder for handheld photography. For fast action, it records 4K at up to 60p with a tighter crop.',
+    text: 'For sports, dance and live events. Follow the action through the viewfinder, or record a fast move in 4K at 60p for slow-motion playback.',
     specs: [
       ['Sensor', '20.9 MP DX (APS-C)'],
       ['Video', '4K up to 60p'],
@@ -43,7 +43,7 @@ const originalModels = [
     brand: 'Nikon',
     family: 'NIKKOR Z · Standard prime',
     mount: 'Nikon Z',
-    text: 'A bright prime for portraits and close-up details. On the Z50II, its angle of view is similar to a 75mm lens on a full-frame camera.',
+    text: 'For portraits and detail shots. A wide aperture softens a busy background so a face, a wedding ring or a small product stands out.',
     specs: [
       ['Focal length', '50 mm'],
       ['Max aperture', 'f/1.4'],
@@ -60,7 +60,7 @@ const originalModels = [
     brand: 'Tamron',
     family: 'Di III-A VC RXD · Standard zoom',
     mount: 'Sony E',
-    text: 'Move from a wide venue shot to a close portrait without changing lenses. The maximum aperture stays at f/2.8 throughout the zoom range, and VC helps steady handheld shots.',
+    text: 'For events where the scene changes quickly. Zoom out for the whole venue, then zoom in for a reaction without stopping to change lenses.',
     specs: [
       ['Focal length', '17–70 mm'],
       ['Max aperture', 'f/2.8 constant'],
@@ -77,7 +77,7 @@ const originalModels = [
     brand: 'Sigma',
     family: 'DG DN Art · Wide prime',
     mount: 'Sony E',
-    text: 'A fast prime for low-light interviews and street portraits. On the ZV-E10 it gives a natural perspective, close to a 52.5mm lens on full frame.',
+    text: 'For interviews and street portraits in available light. Frame a person with some of their surroundings to show where their story takes place.',
     specs: [
       ['Focal length', '35 mm'],
       ['Max aperture', 'f/1.4'],
@@ -124,15 +124,15 @@ function originalGear(content) {
 }
 
 const cameras = [
-  ['nikon-z6-ii', 'Nikon Z6 II', 'For portraits, candid moments and low-light event coverage.'],
-  ['sony-a7-iii', 'Sony α7 III', 'For handheld event photography and behind-the-scenes footage.', ['Sony M3', 'Sony A7M3']],
-  ['sony-a7-iv', 'Sony α7 IV', 'For shoots that need both stills and video, from product launches to live performances.', ['Sony M4', 'Sony A7M4']],
-  ['sony-fx30', 'Sony FX30', 'For moving shots on a gimbal and compact setups in tight spaces.'],
-  ['sony-fx6', 'Sony FX6', 'For interviews, documentary shoots and extended filming on location.'],
-  ['nikon-zr', 'Nikon ZR', 'For cinematic sequences and location work with a small crew.'],
-  ['canon-r8', 'Canon EOS R8', 'For travel, lifestyle portraits and handheld video.', ['Canon R8']],
-  ['canon-r6-v', 'Canon EOS R6 Mark 5', 'For event photography and video coverage.', ['Canon R6 V', 'Canon EOS R6 V', 'Canon R6 Mark 5']],
-  ['sony-zve10-ii', 'Sony ZV-E10 II', 'For presenter-led videos, product demonstrations and social clips.'],
+  ['nikon-z6-ii', 'Nikon Z6 II', 'For portraits and evening events. Capture candid expressions in a dim reception hall while keeping the warmth of the room lighting.'],
+  ['sony-a7-iii', 'Sony α7 III', 'For candid photography at weddings and events. Move between guests to capture quick reactions and quieter moments away from the stage.', ['Sony M3', 'Sony A7M3']],
+  ['sony-a7-iv', 'Sony α7 IV', 'For shoots that need photos and video. At a product launch, capture stills for the press and switch to video for the live demonstration.', ['Sony M4', 'Sony A7M4']],
+  ['sony-fx30', 'Sony FX30', 'For moving shots in tight spaces. Pair it with a gimbal to follow a performer backstage or guide viewers through a venue.'],
+  ['sony-fx6', 'Sony FX6', 'For interviews, documentaries and live performances. Use it for long takes when a speaker or performer needs to continue without interruption.'],
+  ['nikon-zr', 'Nikon ZR', 'For short films and location work with a small crew. Move from a wide view of the setting to close shots of the people in it.'],
+  ['canon-r8', 'Canon EOS R8', 'For travel and lifestyle shoots. Its lightweight body makes it easy to carry between locations for portraits and handheld video.', ['Canon R8']],
+  ['canon-r6-v', 'Canon EOS R6 Mark 5', 'For event coverage. Combine wide photographs of the crowd with close shots of speakers and short video clips for a highlight reel.', ['Canon R6 V', 'Canon EOS R6 V', 'Canon R6 Mark 5']],
+  ['sony-zve10-ii', 'Sony ZV-E10 II', 'For tutorials and social videos. Film a presenter explaining a technique, then capture close views of each step for the edit.'],
 ]
 
 // Artist-built body proportions in viewer units, not physical measurements.
