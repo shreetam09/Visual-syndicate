@@ -10,18 +10,18 @@ import {
   Play,
   ZoomIn,
   ZoomOut,
-  ExternalLink,
 } from 'lucide-react'
+import SpecsLink from './SpecsLink'
 import { modelFor } from './gearData'
 import { construct } from './gearMeshes'
 import { createView } from './turntable'
 
 function createRenderer(el, model) {
   const { id, body } = model
-  const mesh = construct(id, body)
+  const mesh = construct(id, body, model.optic)
   const draw = createView(el, mesh)
   const camera = model.type === 'Camera'
-  const size = body?.size ?? { zve10: 158, z50ii: 187, n50: 154, t1770: 186, s35: 177 }[id]
+  const size = model.optic?.size ?? body?.size ?? { zve10: 158, z50ii: 187, n50: 154, t1770: 186, s35: 177 }[id]
   return function (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) {
     draw(
       width,
@@ -37,20 +37,24 @@ function createRenderer(el, model) {
 
 const thumbnails = new Map()
 function Thumb({ model }) {
+  const container = useRef(null)
   const [url, set] = useState(thumbnails.get(model.id))
   useEffect(() => {
     if (url) return
-    const id = requestAnimationFrame(() => {
+    const watch = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      watch.disconnect()
       if (!thumbnails.has(model.id)) {
         const canvas = document.createElement('canvas')
         createRenderer(canvas, model)(212, 168)
         thumbnails.set(model.id, canvas.toDataURL('image/png'))
       }
       set(thumbnails.get(model.id))
-    })
-    return () => cancelAnimationFrame(id)
+    }, { rootMargin: '120px' })
+    watch.observe(container.current)
+    return () => watch.disconnect()
   }, [model, url])
-  return <span className="gear-thumb">{url && <img src={url} alt="" />}</span>
+  return <span ref={container} className="gear-thumb">{url && <img src={url} alt="" />}</span>
 }
 function Stage({ model }) {
   const canvas = useRef(),
@@ -287,10 +291,15 @@ function Stage({ model }) {
 export default function Gear({ items }) {
   const [selected, pick] = useState(null)
   const display = useRef(null)
-  const ordered = [...items].sort(
-    (a, b) => Number(b.type === 'Camera') - Number(a.type === 'Camera'),
-  )
-  const active = items.find((x) => x.id === selected) || items[0]
+  const order = ['Sony', 'Nikon', 'Canon']
+  const ordered = [...items].sort((a, b) => {
+    if (a.type !== b.type) return Number(b.type === 'Camera') - Number(a.type === 'Camera')
+    if (a.type !== 'Lenses') return 0
+    const left = modelFor(a), right = modelFor(b)
+    return order.indexOf(left.system) - order.indexOf(right.system) ||
+      parseInt(left.label, 10) - parseInt(right.label, 10)
+  })
+  const active = ordered.find((x) => x.id === selected) || ordered[0]
   const model = modelFor(active)
   return (
     <section ref={display} className="gear-display" aria-label="Camera and lens collection">
@@ -308,14 +317,7 @@ export default function Gear({ items }) {
               </div>
             ))}
           </dl>
-          {model.source && <a
-            className="gear-source"
-            href={model.source}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Manufacturer specifications <ExternalLink size={15} />
-          </a>}
+          <SpecsLink device={active} model={model} />
         </div>
       </div>
       <div className="gear-picker" role="group" aria-label="Select a 3D model">

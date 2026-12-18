@@ -137,6 +137,7 @@ test('admin can manage every section, search original enquiries and reject stale
         title: 'Test camera',
         type: 'Camera',
         text: 'For documentary shoots',
+        specUrl: 'https://example.com/camera',
       },
       projects: {
         title: 'Short Film',
@@ -170,6 +171,13 @@ test('admin can manage every section, search original enquiries and reject stale
         (r) => !before.content[kind].some((s) => r.id === s.id),
       )
       assert.ok(row)
+      if (kind === 'devices') {
+        assert.equal(row.specUrl, entry.specUrl)
+        const badUrl = await write(kind, 'PUT', {
+          version: after.version, id: row.id, entry: { ...entry, specUrl: 'http://example.com' },
+        })
+        assert.equal(badUrl.status, 400)
+      }
       if (kind === 'team') {
         for (const key of ['portfolio', 'instagram', 'linkedin'])
           assert.equal(row[key], entry[key])
@@ -241,10 +249,10 @@ test('camera inventory upgrades once and respects Studio edits and removals', as
   assert.ok(cameras.every(row => !row.sample))
   const custom = { id: 'custom', type: 'Camera', title: 'Sony A7 IV', text: 'Studio notes' }
   const existing = withStudioGear({ gearEdition: 1, devices: [custom] })
-  assert.equal(existing.devices.length, 9)
+  assert.equal(existing.devices.filter(d => d.type === 'Camera').length, 9)
   assert.deepEqual(existing.devices[0], custom)
-  existing.devices.pop()
-  assert.equal(withStudioGear(existing).devices.length, 8)
+  existing.devices = existing.devices.filter(d => d.id !== 'sony-fx6')
+  assert.equal(withStudioGear(existing).devices.filter(d => d.type === 'Camera').length, 8)
 })
 
 test('each studio camera has its own viewer model and the R6 rename respects saved edits', async () => {
@@ -254,8 +262,39 @@ test('each studio camera has its own viewer model and the R6 rename respects sav
   const ids = cameras.map(row => modelFor(row).id)
   assert.equal(new Set(ids).size, 11)
   const saved = { id: 'canon-r6-v', title: 'Canon R6 V', text: 'Saved details' }
-  const upgrade = row => withStudioGear({ gearEdition: 2, devices: [row] }).devices
+  const upgrade = row => withStudioGear({ gearEdition: 2, devices: [row] }).devices.filter(d => d.id === row.id)
   assert.deepEqual(upgrade(saved), [{ ...saved, title: 'Canon EOS R6 Mark 5' }])
   const custom = { ...saved, title: 'Studio camera' }
   assert.deepEqual(upgrade(custom), [custom])
+})
+
+test('lens inventory upgrades once, with distinct optics and preserved Studio entries', async () => {
+  const { withStudioGear, modelFor } = await import('../src/gearData.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const lenses = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Lenses')
+  assert.equal(lenses.length, 19)
+  const models = lenses.map(modelFor)
+  assert.equal(new Set(models.map(m => m.id)).size, 19)
+  for (const [system, count] of [['Sony', 8], ['Nikon', 7], ['Canon', 4]]) {
+    assert.equal(models.filter(m => m.system === system).length, count)
+  }
+  assert.ok(lenses.every(d => !d.sample && d.text.length > 50))
+  const custom = { id: 'custom', type: 'Lenses', title: 'Sony 35mm GM f/1.4', text: 'Saved' }
+  const upgraded = withStudioGear({ gearEdition: 3, devices: [custom] })
+  assert.equal(upgraded.devices.length, 16)
+  assert.equal(upgraded.devices[0], custom)
+  assert.equal(modelFor(custom).id, 's35gm')
+  upgraded.devices.pop()
+  assert.equal(withStudioGear(upgraded).devices.length, 15)
+})
+
+test('every built-in 3D model links to a unique manufacturer page', async () => {
+  const { models } = await import('../src/gearData.js')
+  assert.equal(models.length, 30)
+  assert.equal(new Set(models.map(m => m.source)).size, models.length)
+  for (const model of models) {
+    const url = new URL(model.source)
+    assert.equal(url.protocol, 'https:')
+    assert.match(url.hostname, /\.(sony\.net|sony\.jp|nikon\.com|sigma-global\.com|tamron\.com|canon|canon\.com)$/)
+  }
 })

@@ -1,4 +1,39 @@
+import { extraLenses } from './lenses.js'
+
 // The names are the keys shared by the catalogue and viewer. Use a stable ID for edits.
+const sources = {
+  'zve10': 'https://helpguide.sony.net/ilc/2070/v1/en/contents/TP1000201578.html',
+  'sony-zve10-ii': 'https://helpguide.sony.net/ilc/2430/v1/en/contents/232h_specifications_ilc2430.html',
+  'sony-a7-iii': 'https://helpguide.sony.net/ilc/1720/v1/en/contents/TP0001667693.html',
+  'sony-a7-iv': 'https://helpguide.sony.net/ilc/2110/v1/en/contents/TP1000660153.html',
+  'sony-fx30': 'https://helpguide.sony.net/ilc/2220/v1/en/contents/TP1000888850.html',
+  'sony-fx6': 'https://www.sony.jp/pro-cam/products/ILME-FX6V/specification.html',
+  's35gm': 'https://www.sony.jp/ichigan/products/SEL35F14GM/spec.html',
+  's50': 'https://www.sony.jp/ichigan/products/SEL50F18F/spec.html',
+  's2470gm': 'https://www.sony.jp/ichigan/products/SEL2470GM/spec.html',
+  's70200gm': 'https://www.sony.jp/ichigan/products/SEL70200GM/spec.html',
+  'sg85': 'https://www.sigma-global.com/en/lenses/a020_85_14/',
+  'sg2470': 'https://www.sigma-global.com/en/lenses/a019_24_70_28/',
+  's35': 'https://www.sigma-global.com/en/lenses/a021_35_14/',
+  't1770': 'https://www.tamron.com/global/consumer/lenses/b070/spec.html',
+  't2470': 'https://www.tamron.com/global/consumer/lenses/a032/spec.html',
+  'n50': 'https://imaging.nikon.com/imaging/lineup/lens/z-mount/z_50mmf14/',
+  'n35': 'https://imaging.nikon.com/imaging/lineup/lens/z-mount/z_35mmf14/',
+  'n85': 'https://imaging.nikon.com/imaging/lineup/lens/z-mount/z_85mmf18s/',
+  'n2470f4': 'https://imaging.nikon.com/imaging/lineup/lens/z-mount/z_24-70mmf4s/',
+  'n2470f28': 'https://imaging.nikon.com/imaging/lineup/lens/z-mount/z_24-70mmf28s/',
+  'n18140': 'https://imaging.nikon.com/imaging/lineup/lens/f-mount/zoom/normalzoom/af-s_dx_18-140mmf_35-56g_ed_vr/',
+  'nikon-z6-ii': 'https://imaging.nikon.com/imaging/lineup/mirrorless/z_6_2/',
+  'z50ii': 'https://imaging.nikon.com/imaging/lineup/mirrorless/z50_2/',
+  'nikon-zr': 'https://imaging.nikon.com/imaging/lineup/z_cinema/z_r/',
+  'canon-r8': 'https://in.canon/en/consumer/eos-r8/body/specification',
+  'canon-r6-v': 'https://in.canon/en/consumer/eos-r6-v/body/specification',
+  'c2470': 'https://global.canon/en/c-museum/product/ef425.html',
+  'c50': 'https://in.canon/en/consumer/rf50mm-f-1-8-stm/main/specification',
+  'c85': 'https://global.canon/en/c-museum/product/ef313.html',
+  'c35': 'https://in.canon/en/consumer/rf35mm-f-1-8-macro-is-stm/main/specification',
+}
+
 const originalModels = [
   {
     id: 'zve10',
@@ -15,8 +50,6 @@ const originalModels = [
       ['Lens mount', 'Sony E'],
       ['Display', '3-inch vari-angle LCD'],
     ],
-    source:
-      'https://www.sony.co.in/electronics/support/e-mount-body-zv-e-series/zv-e10/specifications',
   },
   {
     id: 'z50ii',
@@ -33,10 +66,10 @@ const originalModels = [
       ['Lens mount', 'Nikon Z'],
       ['Viewfinder', '2.36M-dot OLED'],
     ],
-    source: 'https://www.nikonusa.com/p/z50ii/2044/overview',
   },
   {
     id: 'n50',
+    system: 'Nikon',
     type: 'Lenses',
     title: 'Nikon 50mm f/1.4',
     label: '50mm f/1.4',
@@ -50,10 +83,10 @@ const originalModels = [
       ['Mount', 'Nikon Z'],
       ['Filter size', '62 mm'],
     ],
-    source: 'https://imaging.nikon.com/imaging/lineup/lens/z-mount/z_50mmf14/',
   },
   {
     id: 't1770',
+    system: 'Sony',
     type: 'Lenses',
     title: 'Tamron 17–70mm f/2.8',
     label: '17–70mm f/2.8',
@@ -67,10 +100,10 @@ const originalModels = [
       ['Mount', 'Sony E · APS-C'],
       ['Filter size', '67 mm'],
     ],
-    source: 'https://www.tamron.com/global/consumer/lenses/b070/spec.html',
   },
   {
     id: 's35',
+    system: 'Sony',
     type: 'Lenses',
     title: 'Sigma 35mm f/1.4',
     label: '35mm f/1.4',
@@ -84,7 +117,6 @@ const originalModels = [
       ['Mount', 'Sony E'],
       ['Filter size', '67 mm'],
     ],
-    source: 'https://www.sigma-global.com/en/lenses/a021_35_14/',
   },
 ]
 const normalize = (s) =>
@@ -147,7 +179,7 @@ const bodies = {
   'canon-r6-v': { style: 'eos', label: 'R6 Mark 5', size: 212, width: 139, height: 83, grip: 59 },
   'sony-zve10-ii': { style: 'compact', label: 'ZV-E10 II', size: 166, width: 116, height: 62, grip: 46 },
 }
-export const models = [...originalModels, ...cameras.map(([id, title, text, aliases]) => {
+export const models = [...originalModels, ...extraLenses, ...cameras.map(([id, title, text, aliases]) => {
   const body = bodies[id]
   const brand = title.split(' ')[0]
   const cinema = ['cine', 'rig'].includes(body.style)
@@ -160,23 +192,24 @@ export const models = [...originalModels, ...cameras.map(([id, title, text, alia
       ['3D view', id === 'canon-r6-v' ? 'Illustrative body concept' : 'Body and mount'],
     ],
   }
-})]
+})].map(model => ({ ...model, source: sources[model.id] }))
 
 export function withStudioGear(content) {
   const current = originalGear(content)
-  if (current.gearEdition >= 3) return current
+  if (current.gearEdition >= 4) return current
   const devices = current.devices.map(row =>
     row.id === 'canon-r6-v' && row.title === 'Canon R6 V'
       ? { ...row, title: 'Canon EOS R6 Mark 5' }
       : row,
   )
-  if (current.gearEdition < 2) {
-    for (const model of models.filter(m => m.body)) {
-      if (!devices.some(row => modelFor(row) === model)) {
-        const { id, title, text, type } = model
-        devices.push({ id, title, text, type, sample: false })
-      }
+  const additions = models.filter(model =>
+    model.optic || (current.gearEdition < 2 && model.body),
+  )
+  for (const model of additions) {
+    if (!devices.some(row => modelFor(row) === model)) {
+      const { id, title, text, type } = model
+      devices.push({ id, title, text, type, sample: false })
     }
   }
-  return { ...current, gearEdition: 3, devices }
+  return { ...current, gearEdition: 4, devices }
 }

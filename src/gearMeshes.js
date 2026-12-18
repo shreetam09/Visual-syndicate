@@ -115,7 +115,7 @@ function rimLettering(words) {
     }
   })
 }
-export function construct(id, body) {
+export function construct(id, body, design) {
   const objects = []
   let slide = 0
   function add(g, x, y, z, m, rx = 0, ry = 0, rz = 0) {
@@ -530,8 +530,8 @@ export function construct(id, body) {
   function optic(model) {
     const tam = model === 't1770',
       nik = model === 'n50'
-    const length = nik ? 86.5 : tam ? 119.3 : 111.5,
-      R = nik ? 37.25 : tam ? 37.3 : 37.75
+    const length = design?.length ?? (nik ? 86.5 : tam ? 119.3 : 111.5),
+      R = design?.radius ?? (nik ? 37.25 : tam ? 37.3 : 37.75)
     const start = -length / 2
     function body(from, to, r, mat, back = r) {
       cylinder(
@@ -576,6 +576,97 @@ export function construct(id, body) {
       // CylinderGeometry runs from back to front along the optical axis.
       g.rotateX(pi / 2)
       add(g, 0, 0, start + z, lettering(str))
+    }
+    // Four moving layers share the original turntable's optical axis.
+    if (design) {
+      const { brand, zoom, series, focal, aperture } = design
+      const tele = model === 's70200gm'
+      const gm = series === 'GM'
+      const canon = brand === 'Canon'
+      const nikkor = brand === 'NIKKOR'
+      const ivory = [205, 201, 187, 0.55, 3]
+      const shell = tele ? ivory : canon ? [38, 37, 36, .45, 7] : charcoal
+      const accent = model === 'c2470' ? red
+        : brand === 'Tamron' ? [187, 154, 109, 1]
+        : model === 'n18140' || model === 'c85' ? gold : steel
+      const neck = Math.min(R - 3, nikkor ? 31 : 28)
+      const end = length - Math.min(12, length * .16)
+      const band = zoom ? length * .46 : Math.max(17, length * .34)
+      const grip = zoom ? length * .65 : Math.min(end - 9, band + 17)
+      slide = -31
+      body(0, 4, neck, silver)
+      bevel(3, neck, .45, steel)
+      disk(0, 0, start - .2, neck - 1, black, true)
+      disk(0, 0, start - .4, neck * .55, glass('#6994c8de'), true)
+      for (let i = -5; i <= 5; i++) {
+        const a = i * .115
+        box((neck - 5) * Math.sin(a), (neck - 5) * Math.cos(a), start - .5,
+          1.35, 3.3, .4, gold, 0, 0, -a)
+      }
+      body(4, 9, neck + 2, metal, neck)
+      bevel(7, neck + 1, .8, brand === 'Sony' ? [205, 76, 20, .85] : steel)
+      slide = -11
+      const shoulder = Math.min(band - 3, length * .19 + 6)
+      body(9, shoulder, R - 2, shell, neck + 2)
+      body(shoulder, band, R - 2, shell)
+      if (zoom) {
+        ribbed(shoulder, band - 1, R - 1.7, tele ? 120 : 105)
+      } else if (band - shoulder > 6) {
+        ribbed(shoulder, band - 1, R - 1.6, 90)
+      }
+      body(band, grip, R - 1, shell, R - 1.8)
+      bevel(band, R - 1.6, .5, seam)
+      const mid = (band + grip) / 2
+      const name = brand === 'NIKKOR' ? brand : brand.toUpperCase()
+      if (tele) {
+        // Tripod collar and foot on the long white zoom.
+        body(16, 36, R + 1, ivory, R - 4)
+        bevel(34, R + .6, .8, steel)
+        box(0, -R - 4, start + 27, 17, 21, 19, ivory, 2)
+        box(0, -R - 16, start + 35, 27, 6, 46, ivory, 2)
+        box(0, -R - 19, start + 35, 24, 1, 39, black)
+        cylinder(-R - 3, 0, start + 28, 6, 8, metal, 'x')
+        body(band + 3, band + 16, R - .2, black)
+      }
+      barrelText(tele ? band + 9 : mid - (zoom ? 3 : 0), R + .15,
+        Math.min(33, R * .84), Math.min(5.4, (grip - band) * .64), name)
+      if (zoom) {
+        const scale = tele ? '70   100   135   200' : model === 'n18140'
+          ? '18   35   70   140' : '24   35   50   70'
+        barrelText(grip - 3.7, R + .1, R * 1.52, 3.6, scale)
+      }
+      if (length > 65) {
+        cylinder(-R + .5, 0, start + mid, 4.7, 3, metal, 'x')
+        cylinder(-R - 1, 0, start + mid, 3.7, 1.4, black, 'x')
+        if (gm) {
+          box(-R + 1, 10, start + mid, 2, 8, 8, [221, 79, 31, .65], .6)
+          face(-R - .2, 10, start + mid, 6, 6, lettering('G'), 0, -pi / 2)
+        }
+        for (let i = 0; i < (tele ? 3 : 1); i++) {
+          box(-R + 1, -9 - 6 * i, start + mid, 2, 4.5, 10, black, .6)
+          box(-R, -9 - 6 * i, start + mid - 2, 2, 3, 4, steel, .4)
+        }
+      }
+      slide = 12
+      const focusEnd = end - (tele ? 18 : 2)
+      ribbed(grip, focusEnd, R - .6, tele ? 140 : 115)
+      body(focusEnd, end, R, shell)
+      bevel(end - 1, R, .85, accent)
+      if (tele) {
+        cylinder(-R, 0, start + end - 10, 5, 4, black, 'x')
+        bevel(end - 15, R, .6, black)
+      }
+      slide = 34
+      body(end, length - 1, R - .15, black)
+      bevel(length - 2, R - .3, .65, model === 'c2470' ? red : metal)
+      body(length - 1, length, R - .6, seam)
+      const radius = design.glass
+      for (let i = 0; i < 3; i++) bevel(length + .1, radius + .6 + i * 1.1, .4, i ? charcoal : steel)
+      const words = [name + (series ? '   ' + series : ''), focal + 'mm   F' + aperture]
+      face(0, 0, start + length + .55, 2 * R, 2 * R, rimLettering(words))
+      disk(0, 0, start + length + .7, radius,
+        glass(canon ? '#9082e8cc' : nikkor ? '#5fa5dbcc' : gm ? '#75b497dc' : '#888bd1cf'))
+      return
     }
     slide = -34
     body(0, 5, nik ? 30.8 : 26.3, silver)

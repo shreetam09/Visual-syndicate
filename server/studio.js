@@ -67,8 +67,15 @@ function validate(kind, x) {
   const title = field(x.title, 100),
     type = field(x.type, 60)
   if (!title || !type || type.toLowerCase() === 'all' || !text) return
-  if (kind === 'devices')
-    return { title, type, text, sample: x.sample === true }
+  if (kind === 'devices') {
+    const device = { title, type, text, sample: x.sample === true }
+    if (x.specUrl) {
+      const specUrl = profileUrl('portfolio', x.specUrl)
+      if (!specUrl) return
+      device.specUrl = specUrl
+    }
+    return device
+  }
   let link = field(x.link, 1000)
   if (link) {
     try {
