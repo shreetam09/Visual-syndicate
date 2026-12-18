@@ -316,3 +316,70 @@ test('DJI transmitter replaces the sample while keeping custom audio records', a
   const upgraded = withStudioGear({ gearEdition: 4, devices: [sample, existing] })
   assert.deepEqual(upgraded.devices, [existing])
 })
+
+test('the catalogue version identifies the served gear edition and protects stale saves', async t => {
+  const { catalog, change } = await import('./studio.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const first = await catalog(db)
+  assert.notEqual(first.version, 'initial')
+  assert.equal((await catalog(db)).version, first.version)
+  const previous = JSON.stringify({ ...initialCatalog, gearEdition: 1 })
+  assert.ok(await db.saveCatalog('initial', 'saved', previous))
+  const served = await catalog(db)
+  assert.notEqual(served.version, 'saved')
+  assert.ok(served.content.devices.some(device => device.id === 'dji-mic-mini-2'))
+  const remove = version => change(new Request('https://studio.test/', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ version, id: 'dji-mic-mini-2' }),
+  }), db, {}, 'devices')
+  assert.equal((await remove('saved')).status, 409)
+  const saved = await remove(served.version)
+  assert.equal(saved.status, 200)
+  assert.deepEqual(await saved.json(), await catalog(db))
+  assert.equal((await remove(served.version)).status, 409)
+})
+
+test('an almost-full pre-upgrade catalogue still accepts edits and successive removals', async t => {
+  const { catalog, change } = await import('./studio.js')
+  const data = { gearEdition: 1, devices: [], team: [], projects: [], pricing: [] }
+  const member = { name: 'Artist', role: 'Editor', text: 'a'.repeat(1500), image: '' }
+  const limit = 1500000
+  const count = Math.floor((limit - Buffer.byteLength(JSON.stringify(data))) /
+    (Buffer.byteLength(JSON.stringify({ ...member, id: '0000' })) + 1))
+  data.team = Array.from({ length: count }, (_, i) => ({ ...member, id: String(i).padStart(4, '0') }))
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const payload = JSON.stringify(data)
+  assert.ok(Buffer.byteLength(payload) <= limit)
+  assert.ok(await db.saveCatalog('initial', 'older', payload))
+  assert.ok(Buffer.byteLength(JSON.stringify((await catalog(db)).content)) > limit)
+  async function write(method, id, entry) {
+    const { version } = await catalog(db)
+    return change(new Request('https://studio.test/', {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, id, entry }),
+    }), db, {}, 'team')
+  }
+  assert.equal((await write('PUT', '0000', { ...member, name: 'Editor' })).status, 200)
+  const previous = await db.readCatalog()
+  assert.equal((await write('POST', null, { ...member, text: '音'.repeat(1500) })).status, 413)
+  assert.deepEqual(await db.readCatalog(), previous)
+  for (const id of ['0001', '0002']) assert.equal((await write('DELETE', id)).status, 200)
+  const { content } = await catalog(db)
+  assert.equal(content.team.length, count - 2)
+  assert.equal(content.team[0].name, 'Editor')
+  assert.equal(content.devices.filter(d => d.id === 'dji-mic-mini-2').length, 1)
+})
+
+test('saved device IDs take precedence over the title of another model', async () => {
+  const { modelFor, withStudioGear } = await import('../src/gearData.js')
+  const renamed = { id: 'sony-a7-iv', title: 'Sony α7 III', type: 'Camera', text: 'Studio edit' }
+  assert.equal(modelFor(renamed).id, renamed.id)
+  const { devices } = withStudioGear({ gearEdition: 1, devices: [renamed] })
+  assert.deepEqual(devices.filter(row => row.id === renamed.id), [renamed])
+  assert.ok(devices.some(row => row.id === 'sony-a7-iii'))
+})

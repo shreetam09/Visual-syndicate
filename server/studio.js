@@ -10,15 +10,48 @@ export const respond = (status, data) =>
     },
   })
 const fail = (status, error) => respond(status, { error })
-export async function catalog(db) {
-  const row = await db.readCatalog()
-  return row
-    ? { version: row.version, content: withStudioGear(JSON.parse(row.payload)) }
-    : {
-        version: 'initial',
-        content: withStudioGear(structuredClone(initialCatalog)),
-      }
+
+// An inventory rollout changes the public view even before Studio saves it.
+// PostgreSQL still needs the exact stored revision for its conditional write.
+function view(revision, content) {
+  return { version: revision + ':gear-' + content.gearEdition, content }
 }
+
+async function readStudio(db) {
+  const row = await db.readCatalog()
+  const stored = row ? JSON.parse(row.payload) : structuredClone(initialCatalog)
+  return { revision: row?.version ?? 'initial', content: withStudioGear(stored) }
+}
+
+export async function catalog(db) {
+  const { revision, content } = await readStudio(db)
+  return view(revision, content)
+}
+
+// Reserve just the built-in bytes added since edition 1. A missing device
+// frees no extra quota, and edits beyond its original size count normally.
+const seedBytes = new Map(
+  withStudioGear({ gearEdition: 1, devices: [] }).devices.map(device =>
+    [device.id, Buffer.byteLength(JSON.stringify(device))],
+  ),
+)
+function withinBudget(payload, devices) {
+  let bytes = Buffer.byteLength(payload)
+  const limit = 1500000
+  if (bytes <= limit) return true
+  const remaining = new Map(seedBytes)
+  for (const device of devices) {
+    const allowance = remaining.get(device.id)
+    if (!allowance) continue
+    remaining.delete(device.id)
+    bytes -= Math.min(allowance, Buffer.byteLength(JSON.stringify(device)))
+  }
+  // Each omitted record removes one comma, except the last item in the array.
+  const omitted = seedBytes.size - remaining.size
+  const commas = Math.min(omitted, Math.max(0, devices.length - 1))
+  return bytes - commas <= limit
+}
+
 const conflict = () =>
   fail(
     409,
@@ -114,8 +147,8 @@ export async function change(req, db, media, kind) {
   } catch {
     return invalid()
   }
-  const { version, content } = await catalog(db)
-  if (input?.version !== version) return conflict()
+  const { revision, content } = await readStudio(db)
+  if (input?.version !== view(revision, content).version) return conflict()
   const rows = content[kind],
     creating = req.method === 'POST',
     deleting = req.method === 'DELETE'
@@ -172,10 +205,10 @@ export async function change(req, db, media, kind) {
   }
   const payload = JSON.stringify(content),
     next = crypto.randomUUID()
-  if (new TextEncoder().encode(payload).length > 1500000)
+  if (!withinBudget(payload, content.devices))
     return fail(413, 'The catalogue has reached its storage limit.')
   if (asset) await media.put(asset, bytes)
-  if (!(await db.saveCatalog(version, next, payload))) {
+  if (!(await db.saveCatalog(revision, next, payload))) {
     if (asset) await media.delete(asset).catch(() => {})
     return conflict()
   }
@@ -184,5 +217,5 @@ export async function change(req, db, media, kind) {
     !rows.some((r) => r.image === old.image)
   )
     await media.delete(old.image.slice(11)).catch(() => {})
-  return respond(200, { version: next, content })
+  return respond(200, view(next, content))
 }

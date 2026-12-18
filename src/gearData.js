@@ -126,12 +126,6 @@ const normalize = (s) =>
     .replace('α', 'a')
     .replace(/[^a-z0-9]/g, '')
     .replace('markii', 'ii')
-export const modelFor = (row) =>
-  models.find(
-    (model) =>
-      model.id === row.id || normalize(model.title) === normalize(row.title) ||
-      model.aliases?.some(alias => normalize(alias) === normalize(row.title)),
-  )
 
 // Upgrade saved catalogues once. Never replace a customised record or bring back an item deleted in the admin panel.
 function originalGear(content) {
@@ -209,6 +203,15 @@ export const models = [...originalModels, microphone, ...extraLenses, ...cameras
     ],
   }
 })].map(model => ({ ...model, source: sources[model.id] }))
+
+// A Studio rename must never switch a saved item's model or manufacturer link.
+const byId = new Map(models.map(model => [model.id, model]))
+const byName = new Map()
+for (const model of models) {
+  byName.set(normalize(model.title), model)
+  for (const alias of model.aliases || []) byName.set(normalize(alias), model)
+}
+export const modelFor = row => byId.get(row.id) ?? byName.get(normalize(row.title))
 
 export function withStudioGear(content) {
   const current = originalGear(content)
