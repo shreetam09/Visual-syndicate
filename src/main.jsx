@@ -26,12 +26,14 @@ const Gear = React.lazy(() => import('./Gear'))
 import { shutter, WaveInvite, Star, useMotion, transition } from './motion'
 import { servicesFor } from './catalog'
 import Admin from './Admin'
+import ProductionLine from './ProductionLine'
 const Catalog = React.createContext(null)
 const useCatalog = () => React.useContext(Catalog)
 
 const links = {
   '/': 'Home',
   '/projects': 'Projects',
+  '/#process': 'Process',
   '/devices': 'Devices',
   '/team': 'Team',
   '/pricing': 'Pricing',
@@ -55,6 +57,15 @@ function Link({ href, children, ...props }) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)
           return
         e.preventDefault()
+        if (href === '/#process' && location.pathname === '/') {
+          if (location.hash !== '#process') history.pushState({}, '', href)
+          document.getElementById('process')?.scrollIntoView({
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+              ? 'instant'
+              : 'smooth',
+          })
+          return
+        }
         go(href)
       }}
     >
@@ -75,7 +86,21 @@ function Brand() {
     </Link>
   )
 }
-function Header({ route }) {
+function Header({ route, loaded }) {
+  const [onProcess, setOnProcess] = useState(false)
+  useEffect(() => {
+    const target = document.getElementById('process')
+    if (!loaded || route !== '/' || !target) return
+    const watch = new IntersectionObserver(
+      ([entry]) => setOnProcess(entry.isIntersecting),
+      { rootMargin: '-20% 0px -45%' },
+    )
+    watch.observe(target)
+    return () => {
+      watch.disconnect()
+      setOnProcess(false)
+    }
+  }, [route, loaded])
   const [open, setOpen] = useState(false)
   useEffect(() => {
     const close = () => setOpen(false)
@@ -93,12 +118,20 @@ function Header({ route }) {
     <header>
       <div className="wrap top">
         <Brand />
-        <nav id="nav" className={open ? 'open' : ''}>
+        <nav
+          onClick={() => setOpen(false)}
+          id="nav"
+          className={open ? 'open' : ''}
+        >
           {Object.entries(links).map(([path, name]) => (
             <Link
               key={path}
               href={path}
-              aria-current={route === path ? 'page' : undefined}
+              aria-current={
+                (onProcess && route === '/' ? '/#process' : route) === path
+                  ? 'page'
+                  : undefined
+              }
             >
               {name}
             </Link>
@@ -242,6 +275,7 @@ function Home() {
           <Gallery list={projects.slice(0, 3)} />
         </section>
       )}
+      <ProductionLine />
       <section className="wrap studio">
         <img
           src="/banner.webp"
@@ -835,6 +869,18 @@ function App() {
       removeEventListener('focus', load)
     }
   }, [route])
+  const loaded = !!catalog
+  useEffect(() => {
+    if (loaded && route === '/' && location.hash === '#process') {
+      let cancelled = false
+      document.fonts.ready.then(() => {
+        if (!cancelled) document.getElementById('process')?.scrollIntoView()
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+  }, [url, loaded])
   useMotion(url + (catalog?.version || ''))
   const View = {
     '/': Home,
@@ -862,8 +908,8 @@ function App() {
           </main>
         ) : (
           <>
-            <Header route={route} />
-            <main key={url}>
+            <Header route={route} loaded={loaded} />
+            <main key={url.split('#')[0]}>
               {!catalog ? (
                 <div className="wrap page">
                   {offline ? (
