@@ -1,3 +1,4 @@
+import { scrub } from './cinematic'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   RotateCcw,
@@ -72,6 +73,19 @@ function Stage({ model }) {
       visible = true,
       frame,
       last = 0
+    const orbit = { turn: 0, tilt: 0, dolly: 0 }
+    let manual = false
+    const release = scrub(el, orbit, { turn: 2.65, tilt: -0.32, dolly: 0.1 },
+      rect => (innerHeight * 0.58 - rect.top) / (innerHeight * 0.58 + rect.height * 0.55),
+      () => { if (!manual) schedule() },
+    )
+    function takeControl() {
+      if (manual) return
+      yaw += orbit.turn
+      pitch += orbit.tilt
+      manual = true
+      release()
+    }
     function draw(t) {
       const dt = last ? Math.min(64, t - last) : 16
       last = t
@@ -101,10 +115,10 @@ function Stage({ model }) {
       render(
         Math.round(w * dpr),
         Math.round(h * dpr),
-        yaw,
-        pitch,
+        yaw + (manual ? 0 : orbit.turn),
+        pitch + (manual ? 0 : orbit.tilt),
         spread,
-        scale,
+        scale + (manual ? 0 : orbit.dolly),
       )
       if (visible && changing) frame = requestAnimationFrame(draw)
     }
@@ -113,6 +127,7 @@ function Stage({ model }) {
       if (visible) frame = requestAnimationFrame(draw)
     }
     const stop = () => {
+      takeControl()
       auto = false
       enter = false
       setSpin(false)
@@ -142,17 +157,20 @@ function Stage({ model }) {
         schedule()
       },
       spin() {
+        takeControl()
         enter = false
         auto = !auto
         setSpin(auto)
         schedule()
       },
       expand() {
+        takeControl()
         goal = 1 - goal
         setExpand(!!goal)
         schedule()
       },
       zoom() {
+        takeControl()
         goalScale = goalScale === 1 ? 1.17 : 1
         setZoom(goalScale > 1)
         schedule()
@@ -177,6 +195,7 @@ function Stage({ model }) {
     schedule()
     return () => {
       cancelAnimationFrame(frame)
+      if (!manual) release()
       sizing.disconnect()
       observer.disconnect()
       reduce.removeEventListener('change', schedule)

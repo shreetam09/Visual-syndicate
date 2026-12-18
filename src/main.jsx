@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Menu,
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import '@fontsource/anton/latin-400.css'
 import './style.css'
+import { KineticTitle, FocusFrame, useNavigation, useMagnets, expandProject } from './cinematic'
 import './gear.css'
 import { modelFor } from './gearData'
 const Gear = React.lazy(() => import('./Gear'))
@@ -104,6 +105,7 @@ function Header({ route, loaded }) {
   const [open, setOpen] = useState(false)
   const toggleRef = useRef(null)
   const navRef = useRef(null)
+  useNavigation(navRef, open, route, onProcess)
   useEffect(() => {
     if (!open) return
     const wide = matchMedia('(min-width: 961px)')
@@ -154,6 +156,7 @@ function Header({ route, loaded }) {
               {name}
             </Link>
           ))}
+          <span className="nav-marker" aria-hidden="true" />
         </nav>
         <Link href="/contact" className="btn gold talk">
           Let's talk
@@ -188,13 +191,15 @@ function Footer() {
     </footer>
   )
 }
-function Modal({ title, children, onClose, kind = '' }) {
+function Modal({ title, children, onClose, kind = '', origin }) {
   const ref = useRef()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
     el.showModal()
+    const cleanup = expandProject(el, origin)
     document.body.style.overflow = 'hidden'
     return () => {
+      cleanup?.()
       el.close()
       document.body.style.overflow = ''
     }
@@ -250,11 +255,9 @@ function Home() {
       <section className="wrap hero">
         <div className="intro">
           <Eyebrow>A creative media collective</Eyebrow>
-          <h1>
-            Visual
+          <h1 aria-label="Visual Syndicate">
+            <KineticTitle />
             <Star />
-            <br />
-            <em>Syndicate</em>
           </h1>
           <p className="desc">
             We tell stories beyond the screen through filmmaking, photography
@@ -273,6 +276,7 @@ function Home() {
           </div>
         </div>
         <div className="art">
+          <FocusFrame />
           <img
             fetchPriority="high"
             src="/collective.webp"
@@ -385,12 +389,16 @@ function Reel({ onClose }) {
   )
 }
 function Gallery({ list }) {
+  const origin = useRef(null)
   const [active, setActive] = useState(null)
   return (
     <div className="gallery">
       {!list.length && <p>New work coming soon.</p>}
       {list.map((p) => (
-        <button className="project" key={p.id} onClick={() => setActive(p)}>
+        <button className="project" key={p.id} onClick={(event) => {
+          origin.current = event.currentTarget.querySelector('.cover')
+          setActive(p)
+        }}>
           <div className="cover">
             <img src={p.image} alt="" loading="lazy" />
             <span>
@@ -407,6 +415,7 @@ function Gallery({ list }) {
         <Modal
           onClose={() => setActive(null)}
           title={active.title}
+          origin={origin.current}
           kind="projectDetails"
         >
           <img src={active.image} alt={active.title} />
@@ -921,6 +930,7 @@ function App() {
       }
     }
   }, [url, loaded])
+  useMagnets(url)
   useMotion(url + (catalog?.version || ''))
   const View = {
     '/': Home,

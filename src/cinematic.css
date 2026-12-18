@@ -1,0 +1,38 @@
+.kinetic, .kinetic > span { display: block; }
+.kinetic > span {
+  overflow: clip;
+  padding: .055em .12em;
+  margin: -.055em -.12em;
+  white-space: nowrap;
+}
+.kinetic > span:last-child { color: var(--gold); }
+.kinetic i { display: inline-block; font-style: normal; }
+.hero h1 .star { position: absolute; top: .09em; left: 2.5em; }
+.focus-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+.nav-marker { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.projectDetails[open], header nav.open { animation: none; }
+  @media (min-width: 961px) {
+    header nav { position: relative; }
+    header nav a::after { display: none; }
+    .nav-marker {
+      display: block;
+      position: absolute;
+      bottom: 4px;
+      left: 0;
+      height: 2px;
+      width: 0;
+      background: var(--gold);
+      pointer-events: none;
+    }
+  }
+}
