@@ -1,3 +1,4 @@
+import { scrub } from './cinematic'
 import React, { memo, useEffect, useRef, useState } from 'react'
 import {
   Play,
@@ -747,10 +748,11 @@ function player(el) {
 export default function ProductionLine() {
   const section = useRef(null),
     time = useRef(0)
-  const [stage, setStage] = useState(0)
-  const [playing, setPlaying] = useState(
+  const [follow, setFollow] = useState(
     () => !matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
+  const [stage, setStage] = useState(0)
+  const [playing, setPlaying] = useState(false)
   const [inView, setInView] = useState(false)
   const [finished, setFinished] = useState(false)
   const draw = useRef(null)
@@ -759,7 +761,10 @@ export default function ProductionLine() {
     draw.current(time.current)
     const media = matchMedia('(prefers-reduced-motion: reduce)')
     const stop = () => {
-      if (media.matches) setPlaying(false)
+      if (media.matches) {
+        setFollow(false)
+        setPlaying(false)
+      }
     }
     media.addEventListener('change', stop)
     const watch = new IntersectionObserver(
@@ -790,6 +795,21 @@ export default function ProductionLine() {
     id = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(id)
   }, [inView, playing])
+  useEffect(() => {
+    if (!follow) return
+    const track = section.current.parentElement
+    const playhead = { seconds: 0 }
+    return scrub(track, playhead, { seconds: duration }, rect => {
+      const extra = rect.height - section.current.offsetHeight
+      return extra > 0
+        ? (92 - rect.top) / extra
+        : (innerHeight * 0.66 - rect.top) / (rect.height + innerHeight * 0.15)
+    }, () => {
+      time.current = playhead.seconds
+      setStage(draw.current(time.current))
+      setFinished(time.current >= duration)
+    })
+  }, [follow])
   function seek(t) {
     time.current = t
     setFinished(false)
@@ -797,6 +817,7 @@ export default function ProductionLine() {
   }
   const Control = finished ? RotateCcw : playing ? Pause : Play
   return (
+    <div className="process-track">
     <section
       className="wrap production"
       id="process"
@@ -812,6 +833,10 @@ export default function ProductionLine() {
       </div>
       <div className="production-frame">
         <Scene />
+        <button className="scroll-mode" aria-pressed={follow}
+          onClick={() => { setPlaying(false); setFollow(!follow) }}>
+          {follow ? 'Scroll to explore' : 'Follow scroll'}
+        </button>
         <button
           className="production-toggle"
           aria-label={
@@ -819,6 +844,7 @@ export default function ProductionLine() {
             ' production animation'
           }
           onClick={() => {
+            setFollow(false)
             if (finished) seek(0)
             setPlaying(!playing)
           }}
@@ -836,6 +862,7 @@ export default function ProductionLine() {
             key={name}
             aria-pressed={i === stage}
             onClick={() => {
+              setFollow(false)
               setPlaying(false)
               seek([1.8, 7, 10.6, 17.9][i])
             }}
@@ -848,5 +875,6 @@ export default function ProductionLine() {
         ))}
       </div>
     </section>
+    </div>
   )
 }

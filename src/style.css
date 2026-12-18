@@ -978,23 +978,23 @@ dialog::backdrop {
     animation: none !important;
   }
 }
-.hero h1,
-.hero em {
+.kinetic i,
+.kinetic > span:last-child i {
   background-image: linear-gradient(#ffffffde, #ffffffde), url(/grain.svg);
   background-blend-mode: normal;
   background-color: var(--cream);
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.hero h1 {
+.kinetic i {
   background-image: linear-gradient(#f6ebd5eb, #f6ebd5eb), url(/grain.svg);
 }
-.hero em {
+.kinetic > span:last-child i {
   background-image: linear-gradient(#f7bb22eb, #f7bb22eb), url(/grain.svg);
 }
 @media (forced-colors: active) {
-  .hero h1,
-  .hero em {
+  .kinetic i,
+  .kinetic > span:last-child i {
     -webkit-text-fill-color: currentColor;
   }
 }
