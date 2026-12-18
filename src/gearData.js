@@ -21,7 +21,7 @@ export const models = [
   {
     id: 'z50ii',
     type: 'Camera',
-    title: 'Nikon Z50 Mark II',
+    title: 'Nikon Z50 II',
     label: 'Z50 II',
     brand: 'Nikon',
     family: 'Mirrorless camera',
@@ -90,6 +90,7 @@ export const models = [
 const normalize = (s) =>
   s
     .toLowerCase()
+    .replace('α', 'a')
     .replace(/[^a-z0-9]/g, '')
     .replace('markii', 'ii')
 export const modelFor = (row) =>
@@ -99,7 +100,7 @@ export const modelFor = (row) =>
   )
 
 // Upgrade saved catalogues once. Never replace a customised record or bring back an item deleted in the admin panel.
-export function withStudioGear(content) {
+function originalGear(content) {
   if (content.gearEdition) return content
   const defaults = ['Full-frame mirrorless', '24–70 mm zoom', '50 mm prime']
   const keep = content.devices.filter(
@@ -119,4 +120,29 @@ export function withStudioGear(content) {
       sample: false,
     }))
   return { ...content, gearEdition: 1, devices: [...add, ...keep] }
+}
+
+const cameras = [
+  ['nikon-z6-ii', 'Nikon Z6 II', 'For portraits, candid moments and low-light event coverage.'],
+  ['sony-a7-iii', 'Sony α7 III', 'For handheld event photography and behind-the-scenes footage.', ['Sony M3', 'Sony A7M3']],
+  ['sony-a7-iv', 'Sony α7 IV', 'For shoots that need both stills and video, from product launches to live performances.', ['Sony M4', 'Sony A7M4']],
+  ['sony-fx30', 'Sony FX30', 'For moving shots on a gimbal and compact setups in tight spaces.'],
+  ['sony-fx6', 'Sony FX6', 'For interviews, documentary shoots and extended filming on location.'],
+  ['nikon-zr', 'Nikon ZR', 'For cinematic sequences and location work with a small crew.'],
+  ['canon-r8', 'Canon EOS R8', 'For travel, lifestyle portraits and handheld video.', ['Canon R8']],
+  ['canon-r6-v', 'Canon R6 V', 'For event photography and video coverage.', ['Canon EOS R6 V']],
+  ['sony-zve10-ii', 'Sony ZV-E10 II', 'For presenter-led videos, product demonstrations and social clips.'],
+]
+
+export function withStudioGear(content) {
+  const current = originalGear(content)
+  if (current.gearEdition >= 2) return current
+  const devices = [...current.devices]
+  for (const [id, title, text, aliases = []] of cameras) {
+    const names = [title, ...aliases].map(normalize)
+    if (!devices.some(row => row.id === id || names.includes(normalize(row.title)))) {
+      devices.push({ id, title, text, type: 'Camera', sample: false })
+    }
+  }
+  return { ...current, gearEdition: 2, devices }
 }

@@ -230,3 +230,19 @@ test('admin can manage every section, search original enquiries and reject stale
     await db.close()
   }
 })
+
+test('camera inventory upgrades once and respects Studio edits and removals', async () => {
+  const { withStudioGear } = await import('../src/gearData.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const catalog = withStudioGear(initialCatalog)
+  const cameras = catalog.devices.filter(row => row.type === 'Camera')
+  assert.equal(cameras.length, 11)
+  assert.equal(new Set(cameras.map(row => row.id)).size, 11)
+  assert.ok(cameras.every(row => !row.sample))
+  const custom = { id: 'custom', type: 'Camera', title: 'Sony A7 IV', text: 'Studio notes' }
+  const existing = withStudioGear({ gearEdition: 1, devices: [custom] })
+  assert.equal(existing.devices.length, 9)
+  assert.deepEqual(existing.devices[0], custom)
+  existing.devices.pop()
+  assert.equal(withStudioGear(existing).devices.length, 8)
+})
