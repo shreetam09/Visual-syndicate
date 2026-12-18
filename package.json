@@ -18,6 +18,7 @@
     "@electric-sql/pglite": "^0.3.14",
     "@fontsource-variable/dm-sans": "^5.2.6",
     "@fontsource/anton": "^5.2.6",
+    "animejs": "4.5.0",
     "express": "^5.2.1",
     "lucide-react": "^0.553.0",
     "pg": "^8.16.3",
