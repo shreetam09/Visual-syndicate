@@ -344,7 +344,8 @@ test('the catalogue version identifies the served gear edition and protects stal
 
 test('an almost-full pre-upgrade catalogue still accepts edits and successive removals', async t => {
   const { catalog, change } = await import('./studio.js')
-  const data = { gearEdition: 1, devices: [], team: [], projects: [], pricing: [] }
+  const legacy = { id: 'legacy', type: 'Camera', title: 'Sony α7 IV', text: 'Saved copy' }
+  const data = { gearEdition: 1, devices: [legacy], team: [], projects: [], pricing: [] }
   const member = { name: 'Artist', role: 'Editor', text: 'a'.repeat(1500), image: '' }
   const limit = 1500000
   const count = Math.floor((limit - Buffer.byteLength(JSON.stringify(data))) /
@@ -356,19 +357,31 @@ test('an almost-full pre-upgrade catalogue still accepts edits and successive re
   assert.ok(Buffer.byteLength(payload) <= limit)
   assert.ok(await db.saveCatalog('initial', 'older', payload))
   assert.ok(Buffer.byteLength(JSON.stringify((await catalog(db)).content)) > limit)
-  async function write(method, id, entry) {
+  async function write(method, id, entry, kind = 'team') {
     const { version } = await catalog(db)
     return change(new Request('https://studio.test/', {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ version, id, entry }),
-    }), db, {}, 'team')
+    }), db, {}, kind)
   }
   assert.equal((await write('PUT', '0000', { ...member, name: 'Editor' })).status, 200)
   const previous = await db.readCatalog()
   assert.ok(Buffer.byteLength(previous.payload) <= limit)
   assert.equal((await write('POST', null, { ...member, text: '音'.repeat(1500) })).status, 413)
   assert.deepEqual(await db.readCatalog(), previous)
+  assert.equal((await write('DELETE', legacy.id, null, 'devices')).status, 200)
+  assert.ok(!(await catalog(db)).content.devices.some(row => row.title === legacy.title))
+  const fx6 = (await catalog(db)).content.devices.find(row => row.id === 'sony-fx6')
+  const tooLarge = { ...fx6, text: '音'.repeat(1500) }
+  assert.equal((await write('PUT', fx6.id, tooLarge, 'devices')).status, 413)
+  const revised = { ...fx6, text: 'Custom studio description' }
+  assert.equal((await write('PUT', fx6.id, revised, 'devices')).status, 200)
+  const reloaded = await catalog(db)
+  assert.equal(reloaded.content.devices.find(row => row.id === fx6.id).text, revised.text)
+  assert.equal((await write('DELETE', fx6.id, null, 'devices')).status, 200)
+  assert.ok(!(await catalog(db)).content.devices.some(row => row.id === fx6.id))
+  assert.ok(Buffer.byteLength((await db.readCatalog()).payload) <= limit)
   for (const id of ['0001', '0002']) assert.equal((await write('DELETE', id)).status, 200)
   const { content } = await catalog(db)
   assert.equal(content.team.length, count - 2)
@@ -402,6 +415,7 @@ test('a legacy device edit preserves the override, and current Studio can clear 
   async function save(specUrl) {
     const { version, content } = await catalog(db)
     const entry = { ...find(content), specUrl }
+    if (specUrl === undefined) delete entry.specUrl
     const res = await change(new Request('https://studio.test/', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -410,13 +424,16 @@ test('a legacy device edit preserves the override, and current Studio can clear 
     assert.equal(res.status, 200)
   }
   await save('HTTPS://example.com/specifications')
+  await save(undefined)
+  assert.equal(find((await catalog(db)).content).specUrl, 'https://example.com/specifications')
   const row = await db.readCatalog()
+  assert.ok(!row.payload.includes('example.com/specifications'))
   const legacy = JSON.parse(row.payload)
   // The earlier writer retained only the device fields it knew about.
   const { type, title, sample, image } = find(legacy)
   const index = legacy.devices.findIndex(d => d.id === id)
   legacy.devices[index] = { id, type, title, sample, image, text: 'Updated by older Studio' }
-  assert.ok(await db.saveCatalog(row.version, 'rollback', JSON.stringify(legacy)))
+  assert.ok(await db.saveCatalog(row.version, 'rollback', JSON.stringify(legacy), row.gear))
   const { content } = await catalog(db)
   assert.equal(find(content).text, 'Updated by older Studio')
   assert.equal(find(content).specUrl, 'https://example.com/specifications')

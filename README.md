@@ -53,6 +53,8 @@ For a public deployment create a PostgreSQL database and set DATABASE_URL in you
 
 ## Artwork and motion
 
+Studio adds a nullable `gear` column to the `studio` table on startup. The database role needs permission to alter that table for the upgrade. Include the column in backups and keep it during a rollback. It stores specification links and, when the main catalogue would exceed 1,500,000 bytes, the additional built-in equipment. Older releases cannot display those separately stored items or links. They reappear when the current release resumes. Reload open Studio tabs after changing versions.
+
 The first run uses seed data from src/catalog.js. After the first edit the database is authoritative. The original logo, banner and poster are in public. The homepage collage and three labelled studies were generated for this design. Replace sample entries through Studio admin before a commercial launch.
 
 Motion is implemented in src/motion.jsx, src/Lens.jsx, src/optics.js and src/style.css. The Devices page shows an interactive 3D lens with a CSS alternative on devices without WebGL. The page shutter, waveform and layered lens were inspired by the supplied transition reference. The source video and its audio are not distributed.

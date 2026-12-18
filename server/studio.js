@@ -17,32 +17,20 @@ function view(revision, content) {
   return { version: revision + ':gear-' + content.gearEdition, content }
 }
 
-// Earlier Studio versions rebuild each edited device from known fields. Keep
-// overrides outside the records so an edit during rollback preserves the link.
-function encode(content) {
-  const links = Object.create(null)
-  const devices = content.devices.map(device => {
-    if (!device.specUrl) return device
-    const { specUrl, ...record } = device
-    links[record.id] = specUrl
-    return record
-  })
-  const stored = { ...content, devices }
-  if (Object.keys(links).length) stored.deviceLinks = links
-  return JSON.stringify(stored)
-}
-
+// The old writer reads only payload and keeps the gear column intact. Keep
+// links out of that public payload, including when a device is removed on rollback.
 async function readStudio(db) {
   const row = await db.readCatalog()
   const stored = row ? JSON.parse(row.payload) : structuredClone(initialCatalog)
   const { deviceLinks, ...data } = stored
-  if (deviceLinks) {
+  const { links = deviceLinks, overflow = [] } = row?.gear ? JSON.parse(row.gear) : {}
+  for (const [index, device] of overflow) data.devices.splice(index, 0, device)
+  if (links) {
     for (const device of data.devices) {
-      if (Object.hasOwn(deviceLinks, device.id)) device.specUrl = deviceLinks[device.id]
+      if (Object.hasOwn(links, device.id)) device.specUrl = links[device.id]
     }
   }
-  const content = withStudioGear(data)
-  return { revision: row?.version ?? 'initial', content, previous: data }
+  return { revision: row?.version ?? 'initial', content: withStudioGear(data) }
 }
 
 export async function catalog(db) {
@@ -50,24 +38,41 @@ export async function catalog(db) {
   return view(revision, content)
 }
 
-// Keep the previous writer's physical limit. When migration alone would
-// overflow it, defer the seed records and reproduce them on subsequent reads.
-// Only use this representation if every edit survives a round trip.
-function boundedPayload(content, previous) {
-  const limit = 1500000
-  const payload = encode(content)
-  if (Buffer.byteLength(payload) <= limit) return payload
-  if (previous.gearEdition === content.gearEdition) return
-  const storedIds = new Set(previous.devices.map(row => row.id))
-  const deferred = {
-    ...content,
-    gearEdition: previous.gearEdition,
-    devices: content.devices.filter(row => storedIds.has(row.id)),
+const limit = 1500000
+const byteSize = record => Buffer.byteLength(JSON.stringify(record))
+const seedSizes = new Map(
+  withStudioGear({ gearEdition: 1, devices: [] }).devices.map(d => [d.id, byteSize(d)]),
+)
+
+// Only the new built-in rows get an allowance, capped at their default size.
+// Store their actual values and positions if they won't fit in the legacy
+// payload. Persisting the current edition makes removals permanent.
+function encode(content) {
+  const links = Object.create(null)
+  const records = content.devices.map(device => {
+    if (!device.specUrl) return device
+    const { specUrl, ...record } = device
+    links[record.id] = specUrl
+    return record
+  })
+  const overflow = []
+  let payload = JSON.stringify({ ...content, devices: records })
+  // URL overrides are user content even when stored separately.
+  let extra = Object.keys(links).length ? byteSize(links) : 0
+  if (Buffer.byteLength(payload) + extra > limit) {
+    const remaining = new Map(seedSizes)
+    const devices = records.filter((record, index) => {
+      const size = remaining.get(record.id)
+      if (!size) return true
+      remaining.delete(record.id)
+      extra += Math.max(0, byteSize(record) - size)
+      overflow.push([index, record])
+      return false
+    })
+    payload = JSON.stringify({ ...content, devices })
   }
-  const smaller = encode(deferred)
-  if (Buffer.byteLength(smaller) > limit) return
-  if (JSON.stringify(withStudioGear(deferred).devices) === JSON.stringify(content.devices))
-    return smaller
+  if (Buffer.byteLength(payload) + extra > limit) return
+  return { payload, gear: JSON.stringify({ links, overflow }) }
 }
 
 const conflict = () =>
@@ -165,7 +170,7 @@ export async function change(req, db, media, kind) {
   } catch {
     return invalid()
   }
-  const { revision, content, previous } = await readStudio(db)
+  const { revision, content } = await readStudio(db)
   if (input?.version !== view(revision, content).version) return conflict()
   const rows = content[kind],
     creating = req.method === 'POST',
@@ -178,6 +183,9 @@ export async function change(req, db, media, kind) {
   else {
     const row = validate(kind, input.entry || {})
     if (!row) return invalid()
+    // Older forms omit this field. Current forms send an empty string to clear it.
+    if (kind === 'devices' && old?.specUrl && !Object.hasOwn(input.entry, 'specUrl'))
+      row.specUrl = old.specUrl
     row.id = old?.id || crypto.randomUUID()
     if (
       kind === 'pricing' &&
@@ -221,12 +229,12 @@ export async function change(req, db, media, kind) {
     if (creating) kind === 'projects' ? rows.unshift(row) : rows.push(row)
     else rows[index] = row
   }
-  const payload = boundedPayload(content, previous),
+  const encoded = encode(content),
     next = crypto.randomUUID()
-  if (!payload)
+  if (!encoded)
     return fail(413, 'The catalogue has reached its storage limit.')
   if (asset) await media.put(asset, bytes)
-  if (!(await db.saveCatalog(revision, next, payload))) {
+  if (!(await db.saveCatalog(revision, next, encoded.payload, encoded.gear))) {
     if (asset) await media.delete(asset).catch(() => {})
     return conflict()
   }

@@ -14,3 +14,5 @@ CREATE TABLE IF NOT EXISTS studio (
   version text NOT NULL,
   payload text NOT NULL
 );
+-- Keep inventory extensions out of the catalogue served by older releases.
+ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text;

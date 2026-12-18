@@ -28,19 +28,19 @@ export async function openPostgres(connectionString, folder = './.data') {
     readCatalog: async () =>
       (
         await engine.query(
-          "SELECT version,payload FROM studio WHERE id='catalog'",
+          "SELECT version,payload,gear FROM studio WHERE id='catalog'",
         )
       ).rows[0],
-    saveCatalog: async (version, next, payload) => {
+    saveCatalog: async (version, next, payload, gear = null) => {
       const result =
         version === 'initial'
           ? await engine.query(
-              "INSERT INTO studio(id,version,payload) VALUES('catalog',$1,$2) ON CONFLICT DO NOTHING RETURNING version",
-              [next, payload],
+              "INSERT INTO studio(id,version,payload,gear) VALUES('catalog',$1,$2,$3) ON CONFLICT DO NOTHING RETURNING version",
+              [next, payload, gear],
             )
           : await engine.query(
-              "UPDATE studio SET version=$1,payload=$2 WHERE id='catalog' AND version=$3 RETURNING version",
-              [next, payload, version],
+              "UPDATE studio SET version=$1,payload=$2,gear=$4 WHERE id='catalog' AND version=$3 RETURNING version",
+              [next, payload, version, gear],
             )
       return result.rows.length === 1
     },
