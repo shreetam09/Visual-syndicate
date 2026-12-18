@@ -366,6 +366,7 @@ test('an almost-full pre-upgrade catalogue still accepts edits and successive re
   }
   assert.equal((await write('PUT', '0000', { ...member, name: 'Editor' })).status, 200)
   const previous = await db.readCatalog()
+  assert.ok(Buffer.byteLength(previous.payload) <= limit)
   assert.equal((await write('POST', null, { ...member, text: '音'.repeat(1500) })).status, 413)
   assert.deepEqual(await db.readCatalog(), previous)
   for (const id of ['0001', '0002']) assert.equal((await write('DELETE', id)).status, 200)
@@ -382,4 +383,44 @@ test('saved device IDs take precedence over the title of another model', async (
   const { devices } = withStudioGear({ gearEdition: 1, devices: [renamed] })
   assert.deepEqual(devices.filter(row => row.id === renamed.id), [renamed])
   assert.ok(devices.some(row => row.id === 'sony-a7-iii'))
+})
+
+test('edition-less catalogues retain a customised original camera exactly once', async () => {
+  const { withStudioGear, modelFor } = await import('../src/gearData.js')
+  const custom = { id: 'legacy', title: 'Sony ZV-E10', text: 'Studio camera', type: 'Camera' }
+  const upgraded = withStudioGear({ devices: [custom] })
+  const matches = upgraded.devices.filter(device => modelFor(device)?.id === 'zve10')
+  assert.deepEqual(matches, [custom])
+})
+
+test('a legacy device edit preserves the override, and current Studio can clear it', async t => {
+  const { catalog, change } = await import('./studio.js')
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const id = 'dji-mic-mini-2'
+  const find = content => content.devices.find(device => device.id === id)
+  async function save(specUrl) {
+    const { version, content } = await catalog(db)
+    const entry = { ...find(content), specUrl }
+    const res = await change(new Request('https://studio.test/', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, id, entry }),
+    }), db, {}, 'devices')
+    assert.equal(res.status, 200)
+  }
+  await save('HTTPS://example.com/specifications')
+  const row = await db.readCatalog()
+  const legacy = JSON.parse(row.payload)
+  // The earlier writer retained only the device fields it knew about.
+  const { type, title, sample, image } = find(legacy)
+  const index = legacy.devices.findIndex(d => d.id === id)
+  legacy.devices[index] = { id, type, title, sample, image, text: 'Updated by older Studio' }
+  assert.ok(await db.saveCatalog(row.version, 'rollback', JSON.stringify(legacy)))
+  const { content } = await catalog(db)
+  assert.equal(find(content).text, 'Updated by older Studio')
+  assert.equal(find(content).specUrl, 'https://example.com/specifications')
+  assert.equal(content.deviceLinks, undefined)
+  await save('')
+  assert.equal(find((await catalog(db)).content).specUrl, undefined)
 })

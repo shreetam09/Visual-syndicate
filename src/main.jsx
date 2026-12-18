@@ -508,14 +508,16 @@ function Projects() {
 }
 function Devices() {
   const { devices } = useCatalog()
-  const [filter, set] = useState(() => {
+  const [selection, set] = useState(() => {
     const category = new URLSearchParams(location.search).get('category')
     return devices.find(row => row.type.toLowerCase() === category)?.type || 'All'
   })
-  const [kit, setKit] = useState('All')
+  const filter = devices.some(row => row.type === selection) ? selection : 'All'
+  const [selectedKit, setKit] = useState('All')
   const kits = ['Sony', 'Nikon', 'Canon'].filter(system =>
     devices.some(row => row.type === 'Lenses' && modelFor(row)?.system === system),
   )
+  const kit = kits.includes(selectedKit) ? selectedKit : 'All'
   const icons = {
     Camera,
     Lenses: Aperture,

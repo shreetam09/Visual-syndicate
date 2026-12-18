@@ -139,7 +139,7 @@ function originalGear(content) {
       ),
   )
   const add = originalModels
-    .filter((model) => !keep.some((row) => modelFor(row) === model))
+    .filter((model) => !keep.some((row) => modelFor(row)?.id === model.id))
     .map(({ id, title, text, type }) => ({
       id,
       title,
@@ -233,7 +233,7 @@ export function withStudioGear(content) {
     (current.gearEdition < 2 && model.body),
   )
   for (const model of additions) {
-    if (!devices.some(row => modelFor(row) === model)) {
+    if (!devices.some(row => modelFor(row)?.id === model.id)) {
       const { id, title, text, type } = model
       devices.push({ id, title, text, type, sample: false })
     }

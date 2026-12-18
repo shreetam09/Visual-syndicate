@@ -17,10 +17,32 @@ function view(revision, content) {
   return { version: revision + ':gear-' + content.gearEdition, content }
 }
 
+// Earlier Studio versions rebuild each edited device from known fields. Keep
+// overrides outside the records so an edit during rollback preserves the link.
+function encode(content) {
+  const links = Object.create(null)
+  const devices = content.devices.map(device => {
+    if (!device.specUrl) return device
+    const { specUrl, ...record } = device
+    links[record.id] = specUrl
+    return record
+  })
+  const stored = { ...content, devices }
+  if (Object.keys(links).length) stored.deviceLinks = links
+  return JSON.stringify(stored)
+}
+
 async function readStudio(db) {
   const row = await db.readCatalog()
   const stored = row ? JSON.parse(row.payload) : structuredClone(initialCatalog)
-  return { revision: row?.version ?? 'initial', content: withStudioGear(stored) }
+  const { deviceLinks, ...data } = stored
+  if (deviceLinks) {
+    for (const device of data.devices) {
+      if (Object.hasOwn(deviceLinks, device.id)) device.specUrl = deviceLinks[device.id]
+    }
+  }
+  const content = withStudioGear(data)
+  return { revision: row?.version ?? 'initial', content, previous: data }
 }
 
 export async function catalog(db) {
@@ -28,28 +50,24 @@ export async function catalog(db) {
   return view(revision, content)
 }
 
-// Reserve just the built-in bytes added since edition 1. A missing device
-// frees no extra quota, and edits beyond its original size count normally.
-const seedBytes = new Map(
-  withStudioGear({ gearEdition: 1, devices: [] }).devices.map(device =>
-    [device.id, Buffer.byteLength(JSON.stringify(device))],
-  ),
-)
-function withinBudget(payload, devices) {
-  let bytes = Buffer.byteLength(payload)
+// Keep the previous writer's physical limit. When migration alone would
+// overflow it, defer the seed records and reproduce them on subsequent reads.
+// Only use this representation if every edit survives a round trip.
+function boundedPayload(content, previous) {
   const limit = 1500000
-  if (bytes <= limit) return true
-  const remaining = new Map(seedBytes)
-  for (const device of devices) {
-    const allowance = remaining.get(device.id)
-    if (!allowance) continue
-    remaining.delete(device.id)
-    bytes -= Math.min(allowance, Buffer.byteLength(JSON.stringify(device)))
+  const payload = encode(content)
+  if (Buffer.byteLength(payload) <= limit) return payload
+  if (previous.gearEdition === content.gearEdition) return
+  const storedIds = new Set(previous.devices.map(row => row.id))
+  const deferred = {
+    ...content,
+    gearEdition: previous.gearEdition,
+    devices: content.devices.filter(row => storedIds.has(row.id)),
   }
-  // Each omitted record removes one comma, except the last item in the array.
-  const omitted = seedBytes.size - remaining.size
-  const commas = Math.min(omitted, Math.max(0, devices.length - 1))
-  return bytes - commas <= limit
+  const smaller = encode(deferred)
+  if (Buffer.byteLength(smaller) > limit) return
+  if (JSON.stringify(withStudioGear(deferred).devices) === JSON.stringify(content.devices))
+    return smaller
 }
 
 const conflict = () =>
@@ -147,7 +165,7 @@ export async function change(req, db, media, kind) {
   } catch {
     return invalid()
   }
-  const { revision, content } = await readStudio(db)
+  const { revision, content, previous } = await readStudio(db)
   if (input?.version !== view(revision, content).version) return conflict()
   const rows = content[kind],
     creating = req.method === 'POST',
@@ -203,9 +221,9 @@ export async function change(req, db, media, kind) {
     if (creating) kind === 'projects' ? rows.unshift(row) : rows.push(row)
     else rows[index] = row
   }
-  const payload = JSON.stringify(content),
+  const payload = boundedPayload(content, previous),
     next = crypto.randomUUID()
-  if (!withinBudget(payload, content.devices))
+  if (!payload)
     return fail(413, 'The catalogue has reached its storage limit.')
   if (asset) await media.put(asset, bytes)
   if (!(await db.saveCatalog(revision, next, payload))) {

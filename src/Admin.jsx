@@ -436,7 +436,7 @@ function Editor({ kind, dialog, close, save }) {
                 <input
                   name="specUrl"
                   type="url"
-                  pattern="https://.+"
+                  pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
                   placeholder="https://"
                   maxLength={1000}
                   defaultValue={entry.specUrl || ''}
