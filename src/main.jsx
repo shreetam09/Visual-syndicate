@@ -24,7 +24,7 @@ import './gear.css'
 import { modelFor } from './gearData'
 const Gear = React.lazy(() => import('./Gear'))
 import { shutter, WaveInvite, Star, useMotion, transition } from './motion'
-import { servicesFor } from './catalog'
+import { servicesFor, profileUrl } from './catalog'
 import Admin from './Admin'
 import ProductionLine from './ProductionLine'
 const Catalog = React.createContext(null)
@@ -554,6 +554,25 @@ function Devices() {
     </>
   )
 }
+function ProfileLinks({ member }) {
+  const profiles = [
+    ['Portfolio', profileUrl('portfolio', member.portfolio)],
+    ['Instagram', profileUrl('instagram', member.instagram)],
+    ['LinkedIn', profileUrl('linkedin', member.linkedin)],
+  ].filter(([, href]) => href)
+  if (!profiles.length) return null
+  return (
+    <div className="profile-links">
+      {profiles.map(([label, href]) => (
+        <a key={label} href={href} target="_blank" rel="noopener noreferrer"
+          aria-label={member.name + ' · ' + label + ' (opens in a new tab)'}>
+          {label} <span aria-hidden="true">↗</span>
+        </a>
+      ))}
+    </div>
+  )
+}
+
 function Team() {
   const { team } = useCatalog()
   return (
@@ -581,6 +600,7 @@ function Team() {
             <Eyebrow>{team[0].role}</Eyebrow>
             <h2>{team[0].name}</h2>
             <p>{team[0].text}</p>
+            <ProfileLinks member={team[0]} />
             <h3>How we work together</h3>
             {[
               [
@@ -622,6 +642,7 @@ function Team() {
               <small>{m.role}</small>
               <h3>{m.name}</h3>
               <p>{m.text}</p>
+              <ProfileLinks member={m} />
             </article>
           ))}
         </div>

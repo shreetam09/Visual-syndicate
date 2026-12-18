@@ -1,3 +1,4 @@
+import { profileUrl } from './catalog.js'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   Inbox,
@@ -344,6 +345,30 @@ function Editor({ kind, dialog, close, save }) {
                 {field('name', 'Full name')}
                 {field('role', 'Role')}
                 {field('text', 'Bio (optional)', 1500, true, true)}
+                {[
+                  ['portfolio', 'Portfolio', 'https://example.com'],
+                  ['instagram', 'Instagram', 'https://instagram.com/username'],
+                  ['linkedin', 'LinkedIn', 'https://linkedin.com/in/username'],
+                ].map(([key, label, example]) => (
+                  <label key={key}>
+                    {label} (optional)
+                    <input
+                      name={key}
+                      type="url"
+                      maxLength={1000}
+                      placeholder={example}
+                      defaultValue={entry[key] || ''}
+                      onChange={(event) => {
+                        const input = event.currentTarget
+                        input.setCustomValidity(
+                          !input.value || profileUrl(key, input.value)
+                            ? ''
+                            : 'Enter a valid ' + label + ' link starting with https://'
+                        )
+                      }}
+                    />
+                  </label>
+                ))}
               </>
             ) : kind === 'pricing' ? (
               <>
