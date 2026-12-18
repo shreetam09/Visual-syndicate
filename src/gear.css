@@ -427,3 +427,23 @@
   place-items: center;
   background: #171713;
 }
+
+@media (max-width: 960px) {
+  .gear-stage button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .gear-stage .turn span {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .gear-stage .explode svg {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .load-gear {
+    min-height: clamp(295px, 72vw, 405px);
+  }
+}

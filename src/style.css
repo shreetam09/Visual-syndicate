@@ -300,6 +300,7 @@ h2 {
   color: #d5d0c5;
 }
 .actions {
+  flex-wrap: wrap;
   margin-top: clamp(24px, 2.3vw, 42px);
   gap: 16px;
 }
@@ -661,9 +662,15 @@ dialog::backdrop {
   white-space: nowrap;
 }
 .controls button {
-  display: flex;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
 }
 .controls input {
+  min-width: 0;
+  flex: 1;
+  height: 44px;
   accent-color: var(--gold);
   cursor: pointer;
   padding: 0;
@@ -703,16 +710,19 @@ dialog::backdrop {
     gap: 4%;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   .toggle {
     display: flex;
-    margin-left: 18px;
-    padding: 8px 0 8px 4px;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    min-height: 44px;
+    margin: 0 -10px 0 10px;
   }
   .talk {
     margin-left: auto;
     font-size: 0.95rem;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 20px;
   }
   nav {
@@ -724,7 +734,10 @@ dialog::backdrop {
     background: #11110f;
     flex-direction: column;
     align-items: stretch;
-    padding: 12px 5% 24px;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 5% max(24px, env(safe-area-inset-bottom));
     gap: 0;
     border-bottom: 1px solid var(--line);
   }
@@ -756,7 +769,7 @@ dialog::backdrop {
   .gallery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .rates article:last-child {
+  .rates article:last-child:nth-child(odd) {
     grid-column: 1/-1;
   }
   .studio,
@@ -777,12 +790,23 @@ dialog::backdrop {
     font-size: 10.5vw;
   }
 }
+@media (max-width: 960px) and (max-height: 480px) {
+  .top {
+    height: 60px;
+  }
+  nav.open {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    padding-block: 6px max(10px, env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 730px) {
   .wrap {
     width: 89%;
   }
   .top {
-    height: 70px;
+    height: clamp(60px, 12dvh, 70px);
   }
   .brand {
     gap: 7px;
@@ -792,7 +816,7 @@ dialog::backdrop {
     width: 54px;
   }
   .talk {
-    min-height: 38px;
+    min-height: 44px;
     padding-inline: 16px;
   }
   .toggle {
@@ -912,7 +936,7 @@ dialog::backdrop {
     margin: 12px 0 2px;
   }
   .actions .btn {
-    flex: 1;
+    flex: 1 1 max-content;
     white-space: nowrap;
     padding-inline: 6px;
   }
@@ -1467,4 +1491,61 @@ nav a:is(:hover, [aria-current]):after {
 .profile-links a:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
+}
+
+@media (max-width: 960px) {
+  .filters button,
+  .more,
+  .close {
+    min-height: 44px;
+  }
+  .more {
+    display: inline-flex;
+    align-items: center;
+  }
+  .rates .btn,
+  .contact .btn {
+    width: 100%;
+    padding-inline: 12px;
+    text-align: center;
+  }
+  .contact form,
+  .contact select,
+  .rates article {
+    min-width: 0;
+  }
+  .rates article,
+  .details {
+    overflow-wrap: anywhere;
+  }
+  .price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1em 0.3em;
+  }
+  .price small {
+    font-size: 1rem;
+  }
+}
+@media (min-width: 571px) and (max-width: 960px) {
+  .gallery .project:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    width: min(100%, 580px);
+    justify-self: center;
+  }
+  .gallery .project:last-child:nth-child(odd) .cover {
+    aspect-ratio: 2 / 1;
+  }
+}
+@media (max-height: 500px) {
+  .reel {
+    width: min(94%, 105dvh);
+  }
+  .reel .controls {
+    padding-block: 0;
+  }
+  .reel .note {
+    padding-bottom: 8px;
+  }
 }

@@ -102,24 +102,42 @@ function Header({ route, loaded }) {
     }
   }, [route, loaded])
   const [open, setOpen] = useState(false)
+  const toggleRef = useRef(null)
+  const navRef = useRef(null)
   useEffect(() => {
+    if (!open) return
+    const wide = matchMedia('(min-width: 961px)')
     const close = () => setOpen(false)
     const esc = (e) => {
-      if (e.key === 'Escape') close()
+      if (e.key === 'Escape') {
+        close()
+        toggleRef.current?.focus({ preventScroll: true })
+      }
     }
+    const outside = (e) => {
+      if (!navRef.current?.contains(e.target) && !toggleRef.current?.contains(e.target)) close()
+    }
+    navRef.current?.querySelector('a')?.focus({ preventScroll: true })
+    wide.addEventListener('change', close)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
     addEventListener('popstate', close)
     addEventListener('keydown', esc)
     return () => {
+      wide.removeEventListener('change', close)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
       removeEventListener('popstate', close)
       removeEventListener('keydown', esc)
     }
-  }, [])
+  }, [open])
   return (
     <header>
       <div className="wrap top">
         <Brand />
         <nav
           onClick={() => setOpen(false)}
+          ref={navRef}
           id="nav"
           className={open ? 'open' : ''}
         >
@@ -141,6 +159,7 @@ function Header({ route, loaded }) {
           Let's talk
         </Link>
         <button
+          ref={toggleRef}
           className="toggle"
           aria-expanded={open}
           aria-controls="nav"
