@@ -64,6 +64,7 @@ function Stage({ model }) {
     let yaw = reduce.matches ? 0 : -0.34,
       pitch = 0,
       spread = 0,
+      baseScale = 1,
       scale = 1,
       goal = 0,
       goalScale = 1
@@ -83,6 +84,9 @@ function Stage({ model }) {
       if (manual) return
       yaw += orbit.turn
       pitch += orbit.tilt
+      // Manual zoom starts and returns to the framing reached by scrolling.
+      baseScale = 1 + orbit.dolly
+      scale = goalScale = baseScale
       manual = true
       release()
     }
@@ -171,14 +175,14 @@ function Stage({ model }) {
       },
       zoom() {
         takeControl()
-        goalScale = goalScale === 1 ? 1.17 : 1
-        setZoom(goalScale > 1)
+        goalScale = goalScale === baseScale ? 1.17 : baseScale
+        setZoom(goalScale > baseScale)
         schedule()
       },
       reset() {
         stop()
         yaw = pitch = goal = 0
-        goalScale = 1
+        baseScale = goalScale = 1
         setExpand(false)
         setZoom(false)
         schedule()
