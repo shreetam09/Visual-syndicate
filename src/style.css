@@ -1049,13 +1049,11 @@ nav a:is(:hover, [aria-current]):after {
   transform: scaleX(1);
 }
 .reveal {
-  transition:
-    opacity 0.65s ease,
-    translate 0.7s cubic-bezier(0.2, 0.75, 0.2, 1);
+  translate: 0 var(--rise, 0px);
 }
-.reveal.waiting:not(:focus-within) {
-  opacity: 0;
-  translate: 0 26px;
+.reveal:focus-within {
+  opacity: 1 !important;
+  translate: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root) {
@@ -1076,9 +1074,7 @@ nav a:is(:hover, [aria-current]):after {
     transition:
       transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
       box-shadow 0.35s,
-      border-color 0.3s,
-      opacity 0.55s,
-      translate 0.65s;
+      border-color 0.3s;
     transform-style: preserve-3d;
   }
   .project h3,
@@ -1104,21 +1100,6 @@ nav a:is(:hover, [aria-current]):after {
   .rates article:hover {
     border-color: #f5ba2699;
     box-shadow: 0 16px 40px #0006;
-  }
-  .intro > * {
-    animation: enter 0.65s cubic-bezier(0.2, 0.7, 0.22, 1) backwards;
-  }
-  .intro h1 {
-    animation-delay: 0.045s;
-  }
-  .intro .desc {
-    animation-delay: 0.1s;
-  }
-  .intro .actions {
-    animation-delay: 0.15s;
-  }
-  .art img {
-    animation: unfold 0.85s cubic-bezier(0.2, 0.8, 0.23, 1) backwards;
   }
   dialog[open] {
     animation: modal 0.34s cubic-bezier(0.22, 0.78, 0.36, 1);
@@ -1146,11 +1127,6 @@ nav a:is(:hover, [aria-current]):after {
   .btn:active {
     transform: scale(0.98);
   }
-  @supports not (view-transition-name: menu) {
-    main {
-      animation: enter 0.38s ease;
-    }
-  }
 }
 @keyframes appear {
   from {
@@ -1169,22 +1145,10 @@ nav a:is(:hover, [aria-current]):after {
     transform: translateY(20px);
   }
 }
-@keyframes unfold {
-  from {
-    opacity: 0.1;
-    transform: perspective(1200px) rotateY(-14deg) translateX(28px) scale(0.96);
-  }
-}
 @keyframes modal {
   from {
     opacity: 0;
     transform: perspective(1000px) rotateX(-4deg) scale(0.96) translateY(14px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .reveal.waiting:not(:focus-within) {
-    opacity: 1;
-    translate: none;
   }
 }
 @media (max-width: 470px) {
@@ -1208,40 +1172,19 @@ nav a:is(:hover, [aria-current]):after {
   overflow: hidden;
 }
 .shutter i {
-  background: linear-gradient(90deg, #11100e 0 93%, #dfaa26 93%);
   flex: 1;
-  animation: blade 0.49s cubic-bezier(0.4, 0, 0.2, 1) both;
+  margin-inline: -1px;
+  background: #11100e;
+  border-block: 3px solid var(--gold);
+  transform: translateY(-102%);
 }
 .shutter span {
-  width: 10vw;
-  height: 10vw;
+  width: 9vw;
+  aspect-ratio: 1;
   position: absolute;
-  top: 50%;
+  top: calc(50% - 4.5vw);
   background: url(/star.svg) center/contain no-repeat;
-  animation: traveller 0.63s ease-in-out both;
-}
-@keyframes blade {
-  0% {
-    transform: scale(0.01, 0.01);
-    border-radius: 100%;
-  }
-  34%,
-  65% {
-    transform: scale(1.08, 1.03);
-    border-radius: 0;
-  }
-  100% {
-    transform: scale(0.01, 0.01);
-    border-radius: 100%;
-  }
-}
-@keyframes traveller {
-  0% {
-    transform: translate(-12vw, -50%);
-  }
-  100% {
-    transform: translate(105vw, -50%);
-  }
+  transform: translateX(-14vw);
 }
 .wave-invite {
   margin: 0 auto clamp(25px, 4vw, 65px);

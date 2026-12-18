@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef } from 'react'
+import { animate, createTimeline, stagger } from 'animejs'
 import { flushSync } from 'react-dom'
 
 const reduced = () =>
@@ -111,35 +112,63 @@ export function Star() {
   )
 }
 
-// Coalesce pointer events into a single frame. No device motion permissions needed.
+// Keep motion on the public pages and leave native scrolling in control.
 export function useMotion(url) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const main = document.querySelector('main')
     const media = matchMedia('(prefers-reduced-motion: reduce)')
-    if (media.matches) return
-    const belowFold = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries)
-          if (entry.isIntersecting) {
-            entry.target.classList.remove('waiting')
-            belowFold.unobserve(entry.target)
-          }
-      },
-      { rootMargin: '0px 0px 30px' },
+    if (media.matches || !main || main.querySelector('.admin')) return
+
+    const running = new Set()
+    const play = (targets, options) => {
+      if (!targets.length) return
+      const animation = animate(targets, {
+        ...options,
+        onComplete: (instance) => {
+          running.delete(instance)
+          instance.revert()
+        },
+      })
+      running.add(animation)
+    }
+    const heading = main.querySelectorAll(
+      '.intro > *, .page > div:first-child > div:first-child > *, .gear-head > div:first-child > *, .contact h1',
     )
+    play(heading, {
+      opacity: [0, 1], y: [18, 0], duration: 460,
+      delay: stagger(55), ease: 'outQuart',
+    })
+    play(main.querySelectorAll('.art img'), {
+      opacity: [0, 1], scale: [0.94, 1], rotate: [-2, 0],
+      duration: 720, ease: 'outExpo',
+    })
+
+    // The individual translate property leaves the pointer tilt transform intact.
+    const belowFold = new IntersectionObserver((entries) => {
+      const visible = []
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue
+        belowFold.unobserve(target)
+        if (!target.matches(':focus-within')) visible.push(target)
+      }
+      if (visible.length && !media.matches) {
+        play(visible, {
+          opacity: [0, 1], '--rise': ['20px', '0px'],
+          delay: stagger([0, Math.min(144, (visible.length - 1) * 48)]),
+          duration: 440, ease: 'outCubic',
+        })
+      }
+    }, { rootMargin: '0px 0px 48px' })
     const cleanups = []
     const prepare = () => {
-      main
-        .querySelectorAll(
-          '.studio,.invite,.faq,.section,.role,.rates article,.equipment article,.project',
-        )
-        .forEach((el) => {
-          el.classList.remove('waiting')
-          if (el.getBoundingClientRect().top > innerHeight) {
-            el.classList.add('reveal', 'waiting')
-            belowFold.observe(el)
-          }
-        })
+      main.querySelectorAll(
+        '.studio,.faq,.section .heading,.role,.rates article,.equipment article,.project,.member-grid article,.production-title',
+      ).forEach((el) => {
+        if (el.getBoundingClientRect().top >= innerHeight) {
+          el.classList.add('reveal')
+          belowFold.observe(el)
+        }
+      })
       main
         .querySelectorAll('.hero,.project,.rates article,.profile>img')
         .forEach((el) => {
@@ -183,41 +212,69 @@ export function useMotion(url) {
       prepare()
     })
     if (gallery) observer.observe(gallery, { childList: true })
-    return () => {
+    const stop = () => {
       observer.disconnect()
       belowFold.disconnect()
-      cleanups.forEach((fn) => fn())
+      for (const animation of running) animation.revert()
+      running.clear()
+      cleanups.splice(0).forEach((fn) => fn())
+      media.removeEventListener('change', stop)
     }
+    media.addEventListener('change', stop)
+    return stop
   }, [url])
 }
 
-// A travelling shutter covers the route swap. Filters retain the shorter crossfade.
-let wipe
+// Swap at full coverage. A second click supersedes an unfinished navigation.
+let cancelWipe
 export function shutter(update) {
-  if (reduced() || document.querySelector('dialog[open]')) return update()
-  wipe?.()
+  cancelWipe?.()
+  const media = matchMedia('(prefers-reduced-motion: reduce)')
+  if (media.matches || document.querySelector('dialog[open]')) return update()
+
   const curtain = document.createElement('div')
   curtain.setAttribute('aria-hidden', 'true')
   curtain.className = 'shutter'
-  const count = Math.min(72, Math.max(25, Math.round(innerWidth / 19)))
-  for (let i = 0; i < count; i++) {
-    const blade = document.createElement('i')
-    blade.style.animationDelay = (i / count) * 220 + 'ms'
-    curtain.appendChild(blade)
-  }
-  const star = document.createElement('span')
-  curtain.appendChild(star)
+  const count = Math.min(18, Math.max(7, Math.round(innerWidth / 82)))
+  const blades = Array.from({ length: count }, () =>
+    curtain.appendChild(document.createElement('i')),
+  )
+  const star = curtain.appendChild(document.createElement('span'))
   document.body.appendChild(curtain)
-  const swap = setTimeout(() => flushSync(update), 350)
-  const end = setTimeout(() => {
-    curtain.remove()
-    wipe = null
-  }, 760)
-  wipe = () => {
-    clearTimeout(swap)
-    clearTimeout(end)
-    curtain.remove()
+
+  let swapped = false
+  const swap = () => {
+    if (swapped) return
+    swapped = true
+    flushSync(update)
   }
+  const finish = () => {
+    media.removeEventListener('change', skip)
+    window.removeEventListener('popstate', back)
+    curtain.remove()
+    cancelWipe = null
+  }
+  const back = () => {
+    if (!swapped) cancelWipe?.()
+  }
+  const skip = () => {
+    cancelWipe?.()
+    swap()
+  }
+  const timeline = createTimeline({ autoplay: false, onComplete: finish })
+  const sweep = stagger(80 / (count - 1))
+  timeline
+    .add(blades, { y: ['-102%', '0%'], delay: sweep, duration: 155, ease: 'inOutQuad' }, 0)
+    .add(star, { x: ['-14vw', '105vw'], rotate: [0, 150], duration: 490, ease: 'inOutQuad' }, 0)
+    .call(swap, 240)
+    .add(blades, { y: '102%', delay: sweep, duration: 185, ease: 'inOutCubic' }, 250)
+  cancelWipe = () => {
+    timeline.cancel()
+    finish()
+  }
+  media.addEventListener('change', skip)
+  window.addEventListener('popstate', back)
+  timeline.play()
 }
 export function WaveInvite({ Link }) {
   const ref = useRef()
