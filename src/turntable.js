@@ -37,6 +37,9 @@ export function createView(canvas, objects) {
     for (const { p, n, uv, index, paint, slide, out } of meshes) {
       const [r, g, b, gloss = 1, grain = 0, map] = paint
       const offset = slide * spread
+      // A softbox reflection shifts across the coating as the optic turns.
+      const glintX = .38 + .21 * m[8]
+      const glintY = .68 + .25 * m[9]
       for (let a = 0, k = 0; a < p.length; a += 3, k += 6) {
         const x = p[a],
           y = p[a + 1],
@@ -124,6 +127,14 @@ export function createView(canvas, objects) {
               data[d] = ink[id]
               data[d + 1] = ink[id + 1]
               data[d + 2] = ink[id + 2]
+              if (paint.reflective) {
+                const dx = (uf - glintX) * 6
+                const dy = (vf - glintY) * 9
+                const intensity = Math.max(0, 1 - dx * dx - dy * dy) ** 2
+                data[d] += 54 * intensity
+                data[d + 1] += 81 * intensity
+                data[d + 2] += 96 * intensity
+              }
             } else {
               const q = grain
                 ? (((Math.imul(t, 1597334677) ^ (t >>> 5)) * 0.00000000023) %

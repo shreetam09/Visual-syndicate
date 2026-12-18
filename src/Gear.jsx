@@ -20,14 +20,14 @@ function createRenderer(el, model) {
   const { id, body } = model
   const mesh = construct(id, body, model.optic)
   const draw = createView(el, mesh)
-  const camera = model.type === 'Camera'
-  const size = model.optic?.size ?? body?.size ?? { zve10: 158, z50ii: 187, n50: 154, t1770: 186, s35: 177 }[id]
+  const lens = model.type === 'Lenses'
+  const size = model.optic?.size ?? body?.size ?? { 'dji-mic-mini-2': 164, zve10: 158, z50ii: 187, n50: 154, t1770: 186, s35: 177 }[id]
   return function (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) {
     draw(
       width,
       height,
-      (camera ? 0.42 : 0.82) + angle + (camera ? 0.64 : 0.46) * spread,
-      (camera ? 0.235 : 0.34) + tilt,
+      (lens ? 0.82 : 0.42) + angle + (lens ? 0.46 : 0.64) * spread,
+      (lens ? 0.34 : 0.235) + tilt,
       spread,
       size,
       zoom,
@@ -82,7 +82,8 @@ function Stage({ model }) {
     const orbit = { turn: 0, tilt: 0, dolly: 0 }
     let manual = false
     const release = scrub(el, orbit, { turn: 2.65, tilt: -0.32, dolly: 0.1 },
-      rect => (innerHeight * 0.58 - rect.top) / (innerHeight * 0.58 + rect.height * 0.55),
+      // Keep the front three-quarter pose while the full viewer is in sight.
+      rect => (80 - rect.top) / (80 + rect.height * 0.85),
       () => { if (!manual) schedule() },
     )
     function takeControl() {
@@ -118,8 +119,8 @@ function Stage({ model }) {
         h = el.clientHeight
       if (!w || !h) return
       const dpr = Math.min(
-        changing || drag ? 1 : 2,
-        (changing || drag ? 510 : 1120) / Math.max(w, h),
+        changing || drag ? 1 : 2.4,
+        (changing || drag ? 620 : 1480) / Math.max(w, h),
       )
       render(
         Math.round(w * dpr),
@@ -289,11 +290,11 @@ function Stage({ model }) {
 }
 
 export default function Gear({ items }) {
-  const [selected, pick] = useState(null)
+  const [selected, pick] = useState(() => new URLSearchParams(location.search).get('model'))
   const display = useRef(null)
   const order = ['Sony', 'Nikon', 'Canon']
   const ordered = [...items].sort((a, b) => {
-    if (a.type !== b.type) return Number(b.type === 'Camera') - Number(a.type === 'Camera')
+    if (a.type !== b.type) return a.type.localeCompare(b.type)
     if (a.type !== 'Lenses') return 0
     const left = modelFor(a), right = modelFor(b)
     return order.indexOf(left.system) - order.indexOf(right.system) ||
@@ -302,7 +303,7 @@ export default function Gear({ items }) {
   const active = ordered.find((x) => x.id === selected) || ordered[0]
   const model = modelFor(active)
   return (
-    <section ref={display} className="gear-display" aria-label="Camera and lens collection">
+    <section ref={display} className="gear-display" aria-label="Interactive equipment collection">
       <div className="gear-panels">
         <Stage key={model.id} model={model} />
         <div className="gear-info" key={'info-' + active.id} aria-live="polite">

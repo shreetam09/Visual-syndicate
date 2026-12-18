@@ -281,20 +281,38 @@ test('lens inventory upgrades once, with distinct optics and preserved Studio en
   assert.ok(lenses.every(d => !d.sample && d.text.length > 50))
   const custom = { id: 'custom', type: 'Lenses', title: 'Sony 35mm GM f/1.4', text: 'Saved' }
   const upgraded = withStudioGear({ gearEdition: 3, devices: [custom] })
-  assert.equal(upgraded.devices.length, 16)
+  assert.equal(upgraded.devices.filter(d => d.type === 'Lenses').length, 16)
   assert.equal(upgraded.devices[0], custom)
   assert.equal(modelFor(custom).id, 's35gm')
   upgraded.devices.pop()
-  assert.equal(withStudioGear(upgraded).devices.length, 15)
+  assert.equal(withStudioGear(upgraded).devices.filter(d => d.type === 'Lenses').length, 15)
 })
 
 test('every built-in 3D model links to a unique manufacturer page', async () => {
   const { models } = await import('../src/gearData.js')
-  assert.equal(models.length, 30)
+  assert.equal(models.length, 31)
   assert.equal(new Set(models.map(m => m.source)).size, models.length)
   for (const model of models) {
     const url = new URL(model.source)
     assert.equal(url.protocol, 'https:')
-    assert.match(url.hostname, /\.(sony\.net|sony\.jp|nikon\.com|sigma-global\.com|tamron\.com|canon|canon\.com)$/)
+    assert.match(url.hostname, /\.(dji\.com|sony\.net|sony\.jp|nikon\.com|sigma-global\.com|tamron\.com|canon|canon\.com)$/)
   }
+})
+
+test('DJI transmitter replaces the sample while keeping custom audio records', async () => {
+  const { withStudioGear, modelFor } = await import('../src/gearData.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const sound = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Sound')
+  assert.equal(sound.length, 1)
+  assert.equal(modelFor(sound[0]).id, 'dji-mic-mini-2')
+  assert.equal(sound[0].sample, false)
+  const sample = initialCatalog.devices.find(row => row.id === 'gear-5')
+  const custom = { ...sample, text: 'Studio microphone' }
+  const saved = withStudioGear({ gearEdition: 4, devices: [custom] })
+  assert.deepEqual(saved.devices, [custom, sound[0]])
+  saved.devices.pop()
+  assert.deepEqual(withStudioGear(saved).devices, [custom])
+  const existing = { ...sound[0], id: 'studio-mic', text: 'Our interview mic' }
+  const upgraded = withStudioGear({ gearEdition: 4, devices: [sample, existing] })
+  assert.deepEqual(upgraded.devices, [existing])
 })

@@ -2,6 +2,7 @@ import { extraLenses } from './lenses.js'
 
 // The names are the keys shared by the catalogue and viewer. Use a stable ID for edits.
 const sources = {
+  'dji-mic-mini-2': 'https://www.dji.com/mic-mini-2/specs',
   'zve10': 'https://helpguide.sony.net/ilc/2070/v1/en/contents/TP1000201578.html',
   'sony-zve10-ii': 'https://helpguide.sony.net/ilc/2430/v1/en/contents/232h_specifications_ilc2430.html',
   'sony-a7-iii': 'https://helpguide.sony.net/ilc/1720/v1/en/contents/TP0001667693.html',
@@ -179,7 +180,22 @@ const bodies = {
   'canon-r6-v': { style: 'eos', label: 'R6 Mark 5', size: 212, width: 139, height: 83, grip: 59 },
   'sony-zve10-ii': { style: 'compact', label: 'ZV-E10 II', size: 166, width: 116, height: 62, grip: 46 },
 }
-export const models = [...originalModels, ...extraLenses, ...cameras.map(([id, title, text, aliases]) => {
+const microphone = {
+  id: 'dji-mic-mini-2',
+  title: 'DJI Mic Mini 2',
+  brand: 'DJI',
+  label: 'Mic Mini 2',
+  family: 'Wireless microphone · Transmitter',
+  type: 'Sound',
+  text: 'Clip the transmitter near a speaker’s collar for interviews, walk-throughs and presenter-led videos. The microphone stays close to their voice as they move away from the camera.',
+  specs: [
+    ['Transmitter', 'DMMT02'],
+    ['Weight without clip or magnet', 'Approx. 11 g'],
+    ['Bluetooth', '5.3'],
+  ],
+}
+
+export const models = [...originalModels, microphone, ...extraLenses, ...cameras.map(([id, title, text, aliases]) => {
   const body = bodies[id]
   const brand = title.split(' ')[0]
   const cinema = ['cine', 'rig'].includes(body.style)
@@ -196,14 +212,22 @@ export const models = [...originalModels, ...extraLenses, ...cameras.map(([id, t
 
 export function withStudioGear(content) {
   const current = originalGear(content)
-  if (current.gearEdition >= 4) return current
+  if (current.gearEdition >= 5) return current
   const devices = current.devices.map(row =>
     row.id === 'canon-r6-v' && row.title === 'Canon R6 V'
       ? { ...row, title: 'Canon EOS R6 Mark 5' }
       : row,
   )
+  const sample = devices.findIndex(row =>
+    row.id === 'gear-5' && row.sample && row.title === 'Wireless lavalier kit' &&
+    !row.image && !row.specUrl && row.type === 'Sound' &&
+    (row.text === 'For close dialogue and interviews on location.' ||
+      row.text === 'Clip a small microphone near the speaker’s collar to keep their voice clear as they move. Useful for interviews, presentations and walking tours.'),
+  )
+  if (sample >= 0) devices.splice(sample, 1)
   const additions = models.filter(model =>
-    model.optic || (current.gearEdition < 2 && model.body),
+    model.id === microphone.id || (current.gearEdition < 4 && model.optic) ||
+    (current.gearEdition < 2 && model.body),
   )
   for (const model of additions) {
     if (!devices.some(row => modelFor(row) === model)) {
@@ -211,5 +235,5 @@ export function withStudioGear(content) {
       devices.push({ id, title, text, type, sample: false })
     }
   }
-  return { ...current, gearEdition: 4, devices }
+  return { ...current, gearEdition: 5, devices }
 }

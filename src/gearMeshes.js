@@ -40,7 +40,7 @@ function lettering(str, style = 'bold 90px Arial', color = '#eeeae1') {
   })
 }
 function glass(color) {
-  return texture(420, 420, (ctx, w) => {
+  const paint = texture(420, 420, (ctx, w) => {
     const grad = ctx.createRadialGradient(210, 210, 0, 210, 210, 210)
     ;[
       '#020307',
@@ -67,6 +67,27 @@ function glass(color) {
     glow(105, 92, 192, color)
     glow(326, 300, 132, '#a750c499')
     glow(149, 143, 32, '#cfffee92')
+    // Overlapping iris leaves sit below the front element reflections.
+    ctx.save()
+    ctx.translate(210, 210)
+    const leaf = ctx.createLinearGradient(50, 0, 96, 38)
+    leaf.addColorStop(0, '#0b101af0')
+    leaf.addColorStop(1, '#48587546')
+    for (let i = 0; i < 9; i++) {
+      ctx.rotate(tau / 9)
+      ctx.beginPath()
+      ctx.moveTo(53, -20)
+      ctx.quadraticCurveTo(71, -6, 98, 59)
+      ctx.arc(0, 0, 114, .54, 1.24)
+      ctx.quadraticCurveTo(60, 57, 53, 19)
+      ctx.closePath()
+      ctx.fillStyle = leaf
+      ctx.fill()
+      ctx.strokeStyle = '#0205117a'
+      ctx.lineWidth = 1.6
+      ctx.stroke()
+    }
+    ctx.restore()
     ctx.fillStyle = '#040508'
     ctx.beginPath()
     ctx.arc(210, 210, 56, 0, tau)
@@ -96,6 +117,8 @@ function glass(color) {
     ctx.arc(0, 0, 165, 0.94, 1.96)
     ctx.stroke()
   })
+  paint.reflective = true
+  return paint
 }
 function rimLettering(words) {
   return texture(700, 700, (ctx) => {
@@ -195,6 +218,12 @@ export function construct(id, body, design) {
     disk(x, y, z + 3.2, r - 4.25, seam)
     edge(x, y, z + 3.38, r - 4.34, 0.38, black)
     edge(x, y, z + 3.22, r - 5.7, 0.28, metal)
+    ring(x, y, z + 3.25, r - 1, r - .84, steel)
+    for (let i = 0; i < 3; i++) {
+      const angle = tau * i / 3 + .12
+      add(new RingGeometry(r - 6, r - 4.4, 24, 1, angle, 1.22), x, y, z + 3.45, steel)
+      add(new RingGeometry(r - 6, r - 5.6, 24, 1, angle, 1.22), x, y, z + 3.5, silver)
+    }
     for (let i = 0; i < 6; i++) {
       const a = (i * pi) / 3 + 0.23
       screw(
@@ -214,7 +243,7 @@ export function construct(id, body, design) {
       z + 3.8,
       sensor,
       sensor * 2 / 3,
-      texture(220, 155, (ctx, w, h) => {
+      texture(360, 240, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, w, h)
         ;[
           '#e15eb6',
@@ -226,8 +255,18 @@ export function construct(id, body, design) {
         ].forEach((c, i) => g.addColorStop(i / 5, c))
         ctx.fillStyle = g
         ctx.fillRect(0, 0, w, h)
-        ctx.fillStyle = '#d0e7fe22'
-        for (let i = 0; i < w; i += 5) ctx.fillRect(i, 0, 1, h)
+        ctx.fillStyle = '#d0e7fe15'
+        for (let i = 0; i < w; i += 4) ctx.fillRect(i, 0, 1, h)
+        for (let i = 0; i < h; i += 4) ctx.fillRect(0, i, w, 1)
+        const sheen = ctx.createLinearGradient(0, 0, w, h)
+        for (const [stop, color] of [[0, '#0000'], [.38, '#bdfbff44'],
+          [.39, '#0000'], [.46, '#e6faff22'], [.49, '#0000'], [1, '#95baff44']])
+          sheen.addColorStop(stop, color)
+        ctx.fillStyle = sheen
+        ctx.fillRect(0, 0, w, h)
+        ctx.strokeStyle = '#121522'
+        ctx.lineWidth = 9
+        ctx.strokeRect(0, 0, w, h)
       }),
     )
     for (let i = -5; i < 6; i++) {
@@ -570,12 +609,22 @@ export function construct(id, body, design) {
       bevel(from, r - 0.2, 0.45, charcoal)
       bevel(to, r - 0.2, 0.45, charcoal)
     }
-    function barrelText(z, r, w, h, str, angle = -2.14) {
+    function barrelText(z, r, w, h, str, angle = -2.14, color) {
       const arc = w / r
       const g = new CylinderGeometry(r, r, h, 44, 1, true, angle - arc / 2, arc)
       // CylinderGeometry runs from back to front along the optical axis.
       g.rotateX(pi / 2)
-      add(g, 0, 0, start + z, lettering(str))
+      add(g, 0, 0, start + z, lettering(str, undefined, color))
+    }
+    function flange(r) {
+      edge(0, 0, start - .35, r - .7, .46, steel)
+      edge(0, 0, start - .45, r * .55 + .7, .46, metal)
+      for (let i = 0; i < 3; i++) {
+        const a = tau * i / 3
+        add(new RingGeometry(r - 2, r + .6, 26, 1, a - .57, 1.14),
+          0, 0, start - .62, silver, 0, pi)
+        disk((r - 1) * Math.cos(a), (r - 1) * Math.sin(a), start - .8, .72, seam, true)
+      }
     }
     // Four moving layers share the original turntable's optical axis.
     if (design) {
@@ -595,6 +644,7 @@ export function construct(id, body, design) {
       const grip = zoom ? length * .65 : Math.min(end - 9, band + 17)
       slide = -31
       body(0, 4, neck, silver)
+      flange(neck)
       bevel(3, neck, .45, steel)
       disk(0, 0, start - .2, neck - 1, black, true)
       disk(0, 0, start - .4, neck * .55, glass('#6994c8de'), true)
@@ -628,23 +678,51 @@ export function construct(id, body, design) {
         cylinder(-R - 3, 0, start + 28, 6, 8, metal, 'x')
         body(band + 3, band + 16, R - .2, black)
       }
-      barrelText(tele ? band + 9 : mid - (zoom ? 3 : 0), R + .15,
-        Math.min(33, R * .84), Math.min(5.4, (grip - band) * .64), name)
+      const shellRadius = z => R - 1.8 + .8 * (z - band) / (grip - band)
+      const brandZ = tele ? band + 9 : mid - (zoom ? 3 : 0)
+      barrelText(brandZ, tele ? R : shellRadius(brandZ) + .3,
+        Math.min(33, R * .84), Math.min(5.4, (grip - band) * .64), name, -pi)
       if (zoom) {
         const scale = tele ? '70   100   135   200' : model === 'n18140'
           ? '18   35   70   140' : '24   35   50   70'
-        barrelText(grip - 3.7, R + .1, R * 1.52, 3.6, scale)
+        barrelText(grip - 3.7, shellRadius(grip - 3.7) + .22, R * 1.52, 3.6, scale, -pi, tele ? '#292828' : undefined)
       }
       if (length > 65) {
         cylinder(-R + .5, 0, start + mid, 4.7, 3, metal, 'x')
         cylinder(-R - 1, 0, start + mid, 3.7, 1.4, black, 'x')
         if (gm) {
-          box(-R + 1, 10, start + mid, 2, 8, 8, [221, 79, 31, .65], .6)
-          face(-R - .2, 10, start + mid, 6, 6, lettering('G'), 0, -pi / 2)
+          // Wrap the badge around the tapered barrel, clear of the hold button
+          // and the black collar on the long zoom. Its local right points forward.
+          const badgeZ = tele ? band + 23 : mid
+          const badge = new PlaneGeometry(11, 11, 2, 10)
+          const pos = badge.attributes.position
+          for (let i = 0; i < pos.count; i++) {
+            const z = badgeZ + pos.getX(i)
+            const r = shellRadius(z) + .18
+            const a = pi - .41 - pos.getY(i) / r
+            pos.setXYZ(i, r * Math.cos(a), r * Math.sin(a), z)
+          }
+          badge.computeVertexNormals()
+          add(badge, 0, 0, start, texture(128, 128, ctx => {
+            ctx.beginPath()
+            ctx.roundRect(3, 3, 122, 122, 16)
+            ctx.fillStyle = '#e94c19'
+            ctx.fill()
+            ctx.lineWidth = 5
+            ctx.strokeStyle = '#932b12'
+            ctx.stroke()
+            ctx.font = '900 112px Arial'
+            ctx.textAlign = 'center'
+            ctx.fillStyle = '#fff'
+            ctx.fillText('G', 64, 64 + ctx.measureText('G').actualBoundingBoxAscent / 2)
+          }))
         }
         for (let i = 0; i < (tele ? 3 : 1); i++) {
-          box(-R + 1, -9 - 6 * i, start + mid, 2, 4.5, 10, black, .6)
-          box(-R, -9 - 6 * i, start + mid - 2, 2, 3, 4, steel, .4)
+          const a = (9 + 6 * i) / R
+          const x = -Math.cos(a), y = -Math.sin(a)
+          const r = shellRadius(mid) + .7
+          box(x * r, y * r, start + mid, 2, 4.5, 10, black, .6, 0, 0, a)
+          box(x * (r + 1), y * (r + 1), start + mid - 2, 2, 3, 4, steel, .4, 0, 0, a)
         }
       }
       slide = 12
@@ -670,6 +748,7 @@ export function construct(id, body, design) {
     }
     slide = -34
     body(0, 5, nik ? 30.8 : 26.3, silver)
+    flange(nik ? 30.8 : 26.3)
     disk(0, 0, start - 0.25, 23, black, true)
     disk(0, 0, start - 0.35, 15, glass('#5974a3ca'), true)
     for (let i = -6; i < 6; i++) {
@@ -754,7 +833,50 @@ export function construct(id, body, design) {
       glass(tam ? '#649abdca' : nik ? '#65a4c9c2' : '#759b80d6'),
     )
   }
-  if (body?.style === 'rig') fx6()
+  function microphone() {
+    // Transmitter, magnetic clip and removable faceplate.
+    slide = -29
+    cylinder(0, 0, -22, 30, 6, metal)
+    edge(0, 0, -25, 27, .7, black)
+    box(0, 0, -28, 32, 70, 7, charcoal, 3)
+    cylinder(0, 19, -34, 5, 33, metal, 'x')
+    box(0, -1, -39, 31, 69, 6, rubber, 3, -.09)
+    for (let i = 0; i < 4; i++)
+      box(0, 12 + 4 * i, -43.6 - .36 * i, 21, 1.5, 1, black, .45)
+    face(0, -11, -41.4, 15, 5, lettering('DJI'), -.09, pi)
+
+    slide = 0
+    box(0, 0, -3, 86, 84, 34, charcoal, 11)
+    box(0, 0, 9, 85, 83, 12, black, 6)
+    box(0, 41, -2, 41, 4, 14, metal, 2)
+    box(0, 43, -2, 37, 1, 11, seam, .5)
+    for (let i = -7; i <= 7; i++)
+      box(i * 2.35, 43.55, -2, .95, .65, 10, steel, .3)
+    for (const side of [-1, 1]) {
+      box(side * 42, 10, -3, 4, 16, 12, seam, 2)
+      box(side * 44, 10, -3, 3, 13, 10, metal, 1.5)
+      for (let i = -1; i <= 1; i++)
+        box(side * 11 + i * 5, -42, -3, 3, .6, 5, gold, .3)
+    }
+    face(-45.6, 10, -3, 7, 8, texture(100, 100, ctx => {
+      ctx.strokeStyle = '#eee'
+      ctx.lineWidth = 9
+      ctx.beginPath()
+      ctx.arc(50, 54, 34, -.32 * pi, 1.32 * pi)
+      ctx.moveTo(50, 9)
+      ctx.lineTo(50, 50)
+      ctx.stroke()
+    }), 0, -pi / 2)
+    cylinder(-43, -7, -3, 2.3, 1.4, black, 'x')
+    cylinder(-43.8, -7, -3, 1.6, .4, [66, 245, 151, .9], 'x')
+
+    slide = 24
+    box(0, 0, 15, 84, 82, 11, metal, 5.5)
+    box(0, 0, 17, 82, 80, 9, [26, 27, 29, .38, 9], 4.5)
+    face(0, 0, 21.7, 41, 20, lettering('dji', 'italic 900 103px Arial', '#c2c3c2'))
+  }
+  if (id === 'dji-mic-mini-2') microphone()
+  else if (body?.style === 'rig') fx6()
   else if (body?.style === 'cine') cinema(body)
   else if (body?.style === 'compact') camera(false)
   else if (body) mirrorless(body)
