@@ -20,7 +20,7 @@ Open http://localhost:3000. For development use `npm run dev` instead of the las
 Open /admin or select Studio admin in the footer. On Node, unlock with the generated ADMIN_API_KEY from .env over localhost or HTTPS. The panel keeps the key only in memory for that tab. Use Lock when finished. The admin pages work on phones and desktops.
 
 - Enquiries shows all submissions, newest first. Search by name, email, reference, service or brief. Select a submission to see its details and open a reply in your email application.
-- Team lets you publish a name, role, short biography and optional photograph. The first member is the lead profile.
+- Team lets you publish a name, role, short biography and optional photograph. The first member is the lead profile. Optional HTTPS links to a portfolio, Instagram and LinkedIn appear below each bio. Clear a field to remove its link.
 - Devices groups equipment by category. Clear Show sample label when confirming real inventory.
 - Projects accepts a cover image, project description, category and optional HTTPS link to a film or gallery. New projects appear first. The homepage features the first three, and the silent montage uses up to four.
 - Pricing takes an integer price in rupees and one deliverable per line. Changes also update the service options on the contact form. Past submissions keep their original service name.

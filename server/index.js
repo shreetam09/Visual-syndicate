@@ -53,7 +53,7 @@ if (dev) {
 } else {
   app.use(express.static('dist/client', { index: false }))
   app.get('/{*path}', (req, res) =>
-    res.sendFile(path.resolve('dist/client/index.html')),
+    res.sendFile('index.html', { root: path.resolve('dist/client') }),
   )
 }
 app.use((err, req, res, next) => {

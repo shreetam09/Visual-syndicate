@@ -1444,3 +1444,27 @@ nav a:is(:hover, [aria-current]):after {
     padding-inline: 9px;
   }
 }
+
+.profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin-top: 0.75rem;
+}
+.profile-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  font-weight: 650;
+  color: var(--gold);
+}
+.profile-links a:hover,
+.profile-links a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.profile-links a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}

@@ -127,7 +127,12 @@ test('admin can manage every section, search original enquiries and reject stale
     assert.equal((await call('admin/session', 'POST')).status, 200)
     await send(sample, ctx)
     for (const [kind, entry] of Object.entries({
-      team: { name: 'Amit', role: 'Editor' },
+      team: {
+        name: 'Amit', role: 'Editor',
+        portfolio: 'https://example.com/work',
+        instagram: 'https://www.instagram.com/example/',
+        linkedin: 'https://linkedin.com/in/example',
+      },
       devices: {
         title: 'Test camera',
         type: 'Camera',
@@ -165,6 +170,22 @@ test('admin can manage every section, search original enquiries and reject stale
         (r) => !before.content[kind].some((s) => r.id === s.id),
       )
       assert.ok(row)
+      if (kind === 'team') {
+        for (const key of ['portfolio', 'instagram', 'linkedin'])
+          assert.equal(row[key], entry[key])
+        for (const invalid of [
+          { portfolio: 'javascript:alert(1)' },
+          { linkedin: 'https://linkedin.com.example.org/' },
+          { instagram: 'https://user@instagram.com/' },
+          { portfolio: 'http://example.org/' },
+        ]) {
+          const result = await write(kind, 'PUT', {
+            version: after.version, id: row.id, entry: { ...entry, ...invalid },
+          })
+          assert.equal(result.status, 400)
+        }
+        entry.instagram = ''
+      }
       if (photo) assert.equal((await call(row.image.slice(5))).status, 200)
       const body = {
         version: after.version,
@@ -179,6 +200,11 @@ test('admin can manage every section, search original enquiries and reject stale
       assert.equal((await write(kind, 'PUT', body)).status, 200)
       assert.equal((await write(kind, 'PUT', body)).status, 409)
       const fresh = await state()
+      if (kind === 'team') {
+        const updated = fresh.content.team.find((m) => m.id === row.id)
+        assert.equal(updated.instagram, undefined)
+        assert.equal(updated.portfolio, entry.portfolio)
+      }
       if (kind === 'pricing') {
         assert.equal(fresh.content.pricing.at(-1).price, 12999)
         assert.equal(

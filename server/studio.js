@@ -1,5 +1,5 @@
 import { withStudioGear } from '../src/gearData.js'
-import { initialCatalog } from '../src/catalog.js'
+import { initialCatalog, profileUrl } from '../src/catalog.js'
 
 export const respond = (status, data) =>
   Response.json(data, {
@@ -54,8 +54,15 @@ function validate(kind, x) {
   if (kind === 'team') {
     const name = field(x.name, 100),
       role = field(x.role, 100)
-    if (name && role) return { name, role, text }
-    return
+    if (!name || !role) return
+    const member = { name, role, text }
+    for (const key of ['portfolio', 'instagram', 'linkedin']) {
+      if (x[key] == null || x[key] === '') continue
+      const link = profileUrl(key, x[key])
+      if (!link) return
+      member[key] = link
+    }
+    return member
   }
   const title = field(x.title, 100),
     type = field(x.type, 60)
