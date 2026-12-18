@@ -246,3 +246,16 @@ test('camera inventory upgrades once and respects Studio edits and removals', as
   existing.devices.pop()
   assert.equal(withStudioGear(existing).devices.length, 8)
 })
+
+test('each studio camera has its own viewer model and the R6 rename respects saved edits', async () => {
+  const { withStudioGear, modelFor } = await import('../src/gearData.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const cameras = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Camera')
+  const ids = cameras.map(row => modelFor(row).id)
+  assert.equal(new Set(ids).size, 11)
+  const saved = { id: 'canon-r6-v', title: 'Canon R6 V', text: 'Saved details' }
+  const upgrade = row => withStudioGear({ gearEdition: 2, devices: [row] }).devices
+  assert.deepEqual(upgrade(saved), [{ ...saved, title: 'Canon EOS R6 Mark 5' }])
+  const custom = { ...saved, title: 'Studio camera' }
+  assert.deepEqual(upgrade(custom), [custom])
+})

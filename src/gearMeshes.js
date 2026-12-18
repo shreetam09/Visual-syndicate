@@ -115,7 +115,7 @@ function rimLettering(words) {
     }
   })
 }
-export function construct(id) {
+export function construct(id, body) {
   const objects = []
   let slide = 0
   function add(g, x, y, z, m, rx = 0, ry = 0, rz = 0) {
@@ -204,14 +204,16 @@ export function construct(id) {
         1.06,
       )
     }
-    box(x, y, z + 3.4, 31, 22, 0.38, black, 0.6)
-    box(x, y, z + 3.62, 24.4, 16.6, 0.24, steel, 0.22)
+    const large = body && !['sony-fx30', 'sony-zve10-ii', 'canon-r6-v'].includes(id)
+    const sensor = large ? 35 : 23.5
+    box(x, y, z + 3.4, sensor + 5, sensor * 2 / 3 + 5, 0.38, black, 0.6)
+    box(x, y, z + 3.62, sensor + 1, sensor * 2 / 3 + 1, 0.24, steel, 0.22)
     face(
       x,
       y,
       z + 3.8,
-      23.5,
-      15.65,
+      sensor,
+      sensor * 2 / 3,
       texture(220, 155, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, w, h)
         ;[
@@ -300,10 +302,11 @@ export function construct(id) {
     }
   }
   function camera(nikon) {
-    const w = nikon ? 127 : 115.2
+    const second = id === 'sony-zve10-ii'
+    const w = body?.width ?? (nikon ? 127 : 115.2)
     const gx = nikon ? -47 : -43
     const base = nikon ? -6 : 0
-    const h = nikon ? 73 : 58
+    const h = body?.height ?? (nikon ? 73 : 58)
     const center = nikon ? 8 : 9
     box(0, base, -0.2, w, h, 30, charcoal, 4)
     box(0, base - h / 2 + 3, 0, w - 0.45, 6, 29, black, 1.6)
@@ -315,7 +318,7 @@ export function construct(id) {
       nikon ? 12 : 6,
       nikon ? 33 : 29,
       h,
-      nikon ? 52 : 40,
+      body?.grip ?? (nikon ? 52 : 40),
       rubber,
       nikon ? 9 : 7.5,
     )
@@ -381,16 +384,20 @@ export function construct(id) {
     } else {
       face(40, 23.4, 15.6, 23.5, 6.4, lettering('SONY', '900 94px Georgia'))
       face(43, 9, 15.2, 9, 9, lettering('α', 'bold 105px Arial'))
-      face(43, -20, 15.25, 18, 3.5, lettering('ZV-E10'))
+      face(43, -20, 15.25, 18, 3.5, lettering(body?.label ?? 'ZV-E10'))
       cylinder(39, -7, 15.6, 3.1, 2.7, black)
       cylinder(-18, 22, 16, 2, 1.8, [100, 55, 27, 1])
-      box(3, 29, 0.5, 29, 1.2, 15, black, 0.5)
+      if (second) {
+        box(39, 30, 10, 20, 3, 8, metal, 1)
+        cylinder(-25, 32, -6, 4, 2, red, 'y')
+      }
+      box(3, top, 0.5, 29, 1.2, 15, black, 0.5)
       for (let i = -8; i <= 8; i++)
-        box(3 + 1.5 * i, 29.75, 0.5, 0.65, 0.4, 13, steel)
-      for (const xx of [-15, -6]) cylinder(xx, 29, -8, 3.5, 2.2, black, 'y')
+        box(3 + 1.5 * i, top + .75, 0.5, 0.65, 0.4, 13, steel)
+      for (const xx of [-15, -6]) cylinder(xx, top, -8, 3.5, 2.2, black, 'y')
     }
     const sx = nikon ? 7 : 36,
-      ty = nikon ? 48 : 29
+      ty = nikon ? 48 : top
     box(sx, ty, -2, 21, 2.1, 21, black, 0.8)
     for (let i of [-1, 1])
       box(sx + 9 * i, ty + 1.15, -2, 3, 1.4, 19, steel, 0.3)
@@ -402,6 +409,124 @@ export function construct(id) {
     for (let i = 0; i < 3; i++) box(w / 2, 6 - i * 11, 0, 1, 9, 19, black, 0.4)
     rear(nikon)
   }
+  function mount(x, y, z, radius, accent) {
+    slide = 12
+    cylinder(x, y, z - 2, radius + 2, 5, black)
+    edge(x, y, z, radius + 1.7, 0.85, accent)
+    slide = 30
+    lensMount(x, y, z + 2, radius)
+    slide = 0
+  }
+
+  function shoe(x, y, z) {
+    box(x, y, z, 22, 2, 20, black, 0.8)
+    for (const side of [-1, 1]) box(x + side * 9, y + 1, z, 3, 2, 18, steel, 0.5)
+    for (let i = -4; i <= 4; i++) box(x + i * 1.4, y + 1, z + 6, 0.7, 0.5, 2, gold)
+  }
+
+  function mirrorless({ style, width: w, height: h, grip, label }) {
+    const canon = style === 'eos', nikon = style === 'nikon'
+    const brand = canon ? 'Canon' : nikon ? 'Nikon' : 'SONY'
+    const orange = [201, 82, 25, 0.68]
+    const top = h / 2 - 7, gx = 18 - w / 2, shoulder = w / 2 - 16
+    box(0, -7, 0, w, h, 30, charcoal, canon ? 10 : 5)
+    box(0, -h / 2 - 4, 0, w - 4, 6, 29, black, 2)
+    box(0, top - 7, 0, w - 1, 15, 31, metal, canon ? 7 : 3)
+    box(gx, -7, grip / 2 - 14, 36, h, grip, rubber, 10)
+    box(gx, top - 8, grip / 2 - 13, 35, 17, grip, charcoal, 7, -0.12)
+    cylinder(gx, top, grip - 27, 8, 3, black, 'y')
+    cylinder(gx, top + 2, grip - 27, 6, 2, steel, 'y')
+    dial(gx, top + 1, -5, 10, 6)
+    cylinder(gx + 14, top + 1, 6, 3, 2, red, 'y')
+    box(shoulder, -12, 15, 27, h - 27, 4, rubber, 2)
+    box(7, top + 1, 0, 45, 21, 41, charcoal, canon ? 9 : 4)
+    box(7, top + 10, -1, 35, 14, 34, charcoal, canon ? 6 : 3)
+    shoe(7, top + 17, -2)
+    face(7, top + 3, 20.7, 27, 8, lettering(brand, canon ? 'bold 100px Georgia' : nikon ? 'italic bold 96px Arial' : 'bold 86px Georgia'))
+    face(shoulder, top - 7, 15.8, 22, 6, lettering(label))
+    for (const side of [-1, 1]) {
+      box(side * w / 2, top - 10, -5, 5, 8, 9, steel, 1)
+      box(side * w / 2, top - 10, -5, 6, 4, 4, black)
+    }
+    if (nikon) {
+      box(gx, top - 17, grip - 14, 20, 3, 3, red, 1, 0, 0, .16)
+      box(-26, top + 1, -2, 16, 2, 12, seam, 1)
+      for (const y of [-14, 1]) box(-29, y, 16, 5, 9, 6, metal, 1)
+    } else if (canon) {
+      cylinder(46, -22, 18, 5, 4, black)
+      face(shoulder, 9, 17.2, 18, 5, lettering('EOS'))
+      if (id === 'canon-r6-v') dial(-26, top + 3, -6, 6, 4)
+    } else {
+      face(shoulder, 9, 17.2, 11, 10, lettering('α'))
+      dial(-26, top + 2, -5, 7, id === 'sony-a7-iv' ? 8 : 5)
+      if (id === 'sony-a7-iv') box(48, -6, -19, 5, 44, 6, metal, 1)
+    }
+    dial(shoulder, top + 2, -2, 11, nikon ? 8 : 6)
+    for (let i = 0; i < 3; i++) box(w / 2, 7 - 12 * i, 0, 1, 10, 19, black, 0.4)
+    mount(7, -7, 18, canon || nikon ? 32 : 29, style === 'alpha' ? orange : steel)
+    rear(true)
+  }
+
+  function cinema({ width: w, height: h, label }) {
+    const zr = id === 'nikon-zr'
+    const casing = zr ? charcoal : [58, 61, 65, .52, 6]
+    const top = h / 2, x = w / 2 - 14
+    box(0, 0, 5, w, h, 40, casing, 5)
+    box(-x, 0, 20, 30, h - 1, zr ? 60 : 68, rubber, 8)
+    box(-x, top - 7, 23, 31, 14, zr ? 53 : 63, casing, 5)
+    dial(-x, top, -2, 10, 6)
+    cylinder(-x, top, 34, 8, 3, black, 'y')
+    cylinder(-x, top + 2, 34, 6, 2, red, 'y')
+    shoe(4, top, 2)
+    for (let i = 0; i < 3; i++) {
+      cylinder(x - i * 12, top, 10, 4, 1, steel, 'y')
+      cylinder(x - i * 12, top + .5, 10, 2.8, 1, seam, 'y')
+    }
+    for (let i = 0; i < 11; i++) box(w / 2, 5 - 2.7 * i, 5, 1, 1.4, 28, seam)
+    face(x - 2, top - 10, 25.2, 23, 7, lettering(zr ? 'Nikon' : 'SONY'))
+    face(x - 2, 8, 25.2, 18, 8, lettering(label, 'bold 99px Arial', zr ? '#ffffff' : '#ffbb48'))
+    cylinder(x, -14, 26, 6, 3, black)
+    cylinder(x, -14, 28, 4, 2, zr ? red : metal)
+    if (zr) box(-x, 19, 50, 18, 2, 2, red, .5)
+    else for (const y of [-16, 1, 18]) screw(-31, y, 25.2, 2.7)
+    mount(6, -1, 28, zr ? 33 : 29, zr ? steel : [226, 97, 36, .7])
+    rear(false)
+  }
+
+  function fx6() {
+    const casing = [52, 55, 60, .6, 5]
+    box(0, -21, -6, 104, 93, 129, casing, 7)
+    box(0, -61, -4, 100, 14, 128, black, 3)
+    box(0, -20, 56, 98, 84, 15, charcoal, 4)
+    face(0, 15, 64, 26, 6, lettering('SONY'))
+    face(37, 7, 64, 17, 7, lettering('FX6'))
+    mount(0, -22, 68, 32, [222, 97, 31, .7])
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 12; i++) box(side * 52, 9, -52 + 4 * i, 2, 22, 2, seam)
+      cylinder(side * 53, -24, 19, 17, 7, steel, 'x')
+      cylinder(side * 56, -24, 19, 14, 6, black, 'x')
+      for (let i = 0; i < 6; i++) cylinder(side * 53, -46, -48 + 11 * i, 3, 3, metal, 'x')
+    }
+    box(-70, -24, 29, 31, 69, 49, rubber, 10, -.22)
+    cylinder(-70, 10, 28, 7, 4, red, 'y')
+    slide = -27
+    box(0, -22, -77, 67, 70, 25, black, 4)
+    box(0, -22, -90, 56, 58, 4, charcoal, 2)
+    face(0, -20, -92.5, 35, 9, lettering('SONY'), 0, pi)
+    slide = 0
+    for (const z of [-40, 29]) box(0, 37, z, 25, 30, 19, charcoal, 3)
+    box(0, 55, 0, 26, 17, 116, rubber, 5)
+    for (let i = 0; i < 9; i++) box(0, 55, -26 + i * 5, 27, 18, 2, black, .7)
+    box(0, 53, 54, 51, 32, 28, casing, 4)
+    face(0, 52, 68.5, 26, 7, lettering('SONY'))
+    cylinder(-28, 54, 54, 9, 45, charcoal)
+    cylinder(-28, 54, 78, 10, 7, black)
+    box(29, 51, -8, 40, 7, 8, steel, 2)
+    box(54, 53, -8, 65, 40, 8, black, 3)
+    box(54, 53, -12, 59, 33, 1, [28, 43, 49, 1.4])
+    face(54, 53, -12.7, 21, 6, lettering('STBY'), 0, pi)
+  }
+
   function optic(model) {
     const tam = model === 't1770',
       nik = model === 'n50'
@@ -538,7 +663,11 @@ export function construct(id) {
       glass(tam ? '#649abdca' : nik ? '#65a4c9c2' : '#759b80d6'),
     )
   }
-  if (id === 'zve10' || id === 'z50ii') camera(id === 'z50ii')
+  if (body?.style === 'rig') fx6()
+  else if (body?.style === 'cine') cinema(body)
+  else if (body?.style === 'compact') camera(false)
+  else if (body) mirrorless(body)
+  else if (id === 'zve10' || id === 'z50ii') camera(id === 'z50ii')
   else optic(id)
   return objects
 }

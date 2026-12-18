@@ -16,11 +16,12 @@ import { modelFor } from './gearData'
 import { construct } from './gearMeshes'
 import { createView } from './turntable'
 
-function createRenderer(el, id) {
-  const mesh = construct(id)
+function createRenderer(el, model) {
+  const { id, body } = model
+  const mesh = construct(id, body)
   const draw = createView(el, mesh)
-  const camera = id === 'zve10' || id === 'z50ii'
-  const size = { zve10: 158, z50ii: 187, n50: 154, t1770: 186, s35: 177 }[id]
+  const camera = model.type === 'Camera'
+  const size = body?.size ?? { zve10: 158, z50ii: 187, n50: 154, t1770: 186, s35: 177 }[id]
   return function (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) {
     draw(
       width,
@@ -42,7 +43,7 @@ function Thumb({ model }) {
     const id = requestAnimationFrame(() => {
       if (!thumbnails.has(model.id)) {
         const canvas = document.createElement('canvas')
-        createRenderer(canvas, model.id)(212, 168)
+        createRenderer(canvas, model)(212, 168)
         thumbnails.set(model.id, canvas.toDataURL('image/png'))
       }
       set(thumbnails.get(model.id))
@@ -59,7 +60,7 @@ function Stage({ model }) {
     [zoom, setZoom] = useState(false)
   useEffect(() => {
     const el = canvas.current
-    const render = createRenderer(el, model.id)
+    const render = createRenderer(el, model)
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
     let yaw = reduce.matches ? 0 : -0.34,
       pitch = 0,
@@ -285,10 +286,14 @@ function Stage({ model }) {
 
 export default function Gear({ items }) {
   const [selected, pick] = useState(null)
+  const display = useRef(null)
+  const ordered = [...items].sort(
+    (a, b) => Number(b.type === 'Camera') - Number(a.type === 'Camera'),
+  )
   const active = items.find((x) => x.id === selected) || items[0]
   const model = modelFor(active)
   return (
-    <section className="gear-display" aria-label="Camera and lens collection">
+    <section ref={display} className="gear-display" aria-label="Camera and lens collection">
       <div className="gear-panels">
         <Stage key={model.id} model={model} />
         <div className="gear-info" key={'info-' + active.id} aria-live="polite">
@@ -303,18 +308,18 @@ export default function Gear({ items }) {
               </div>
             ))}
           </dl>
-          <a
+          {model.source && <a
             className="gear-source"
             href={model.source}
             target="_blank"
             rel="noopener noreferrer"
           >
             Manufacturer specifications <ExternalLink size={15} />
-          </a>
+          </a>}
         </div>
       </div>
       <div className="gear-picker" role="group" aria-label="Select a 3D model">
-        {items.map((row) => {
+        {ordered.map((row) => {
           const m = modelFor(row)
           return (
             <button
@@ -325,16 +330,19 @@ export default function Gear({ items }) {
                 pick(row.id)
                 const button = e.currentTarget,
                   strip = button.parentElement
+                const stage = display.current.querySelector('.gear-stage')
+                const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches
+                  ? 'instant' : 'smooth'
+                if (stage.getBoundingClientRect().top < 100) {
+                  stage.scrollIntoView({ behavior, block: 'start' })
+                }
                 if (strip.scrollWidth > strip.clientWidth)
                   strip.scrollTo({
                     left:
                       button.offsetLeft -
                       strip.offsetLeft -
                       (strip.clientWidth - button.clientWidth) / 2,
-                    behavior: matchMedia('(prefers-reduced-motion: reduce)')
-                      .matches
-                      ? 'instant'
-                      : 'smooth',
+                    behavior,
                   })
               }}
             >

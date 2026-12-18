@@ -1,5 +1,5 @@
 // The names are the keys shared by the catalogue and viewer. Use a stable ID for edits.
-export const models = [
+const originalModels = [
   {
     id: 'zve10',
     type: 'Camera',
@@ -96,7 +96,8 @@ const normalize = (s) =>
 export const modelFor = (row) =>
   models.find(
     (model) =>
-      model.id === row.id || normalize(model.title) === normalize(row.title),
+      model.id === row.id || normalize(model.title) === normalize(row.title) ||
+      model.aliases?.some(alias => normalize(alias) === normalize(row.title)),
   )
 
 // Upgrade saved catalogues once. Never replace a customised record or bring back an item deleted in the admin panel.
@@ -110,7 +111,7 @@ function originalGear(content) {
         defaults.some((name, i) => d.id === 'gear-' + i && d.title === name)
       ),
   )
-  const add = models
+  const add = originalModels
     .filter((model) => !keep.some((row) => modelFor(row) === model))
     .map(({ id, title, text, type }) => ({
       id,
@@ -130,19 +131,52 @@ const cameras = [
   ['sony-fx6', 'Sony FX6', 'For interviews, documentary shoots and extended filming on location.'],
   ['nikon-zr', 'Nikon ZR', 'For cinematic sequences and location work with a small crew.'],
   ['canon-r8', 'Canon EOS R8', 'For travel, lifestyle portraits and handheld video.', ['Canon R8']],
-  ['canon-r6-v', 'Canon R6 V', 'For event photography and video coverage.', ['Canon EOS R6 V']],
+  ['canon-r6-v', 'Canon EOS R6 Mark 5', 'For event photography and video coverage.', ['Canon R6 V', 'Canon EOS R6 V', 'Canon R6 Mark 5']],
   ['sony-zve10-ii', 'Sony ZV-E10 II', 'For presenter-led videos, product demonstrations and social clips.'],
 ]
 
+// Artist-built body proportions in viewer units, not physical measurements.
+const bodies = {
+  'nikon-z6-ii': { style: 'nikon', label: 'Z6 II', size: 207, width: 135, height: 81, grip: 55 },
+  'sony-a7-iii': { style: 'alpha', label: 'α7 III', size: 194, width: 127, height: 74, grip: 48 },
+  'sony-a7-iv': { style: 'alpha', label: 'α7 IV', size: 199, width: 131, height: 78, grip: 55 },
+  'sony-fx30': { style: 'cine', label: 'FX30', size: 189, width: 130, height: 76 },
+  'sony-fx6': { style: 'rig', label: 'FX6', size: 288 },
+  'nikon-zr': { style: 'cine', label: 'ZR', size: 198, width: 136, height: 80 },
+  'canon-r8': { style: 'eos', label: 'EOS R8', size: 195, width: 132, height: 73, grip: 47 },
+  'canon-r6-v': { style: 'eos', label: 'R6 Mark 5', size: 212, width: 139, height: 83, grip: 59 },
+  'sony-zve10-ii': { style: 'compact', label: 'ZV-E10 II', size: 166, width: 116, height: 62, grip: 46 },
+}
+export const models = [...originalModels, ...cameras.map(([id, title, text, aliases]) => {
+  const body = bodies[id]
+  const brand = title.split(' ')[0]
+  const cinema = ['cine', 'rig'].includes(body.style)
+  return {
+    id, title, text, aliases, body, label: body.label, brand, type: 'Camera',
+    family: cinema ? 'Cinema camera' : 'Mirrorless camera',
+    specs: [
+      ['Brand', brand],
+      ['Model', body.label],
+      ['3D view', id === 'canon-r6-v' ? 'Illustrative body concept' : 'Body and mount'],
+    ],
+  }
+})]
+
 export function withStudioGear(content) {
   const current = originalGear(content)
-  if (current.gearEdition >= 2) return current
-  const devices = [...current.devices]
-  for (const [id, title, text, aliases = []] of cameras) {
-    const names = [title, ...aliases].map(normalize)
-    if (!devices.some(row => row.id === id || names.includes(normalize(row.title)))) {
-      devices.push({ id, title, text, type: 'Camera', sample: false })
+  if (current.gearEdition >= 3) return current
+  const devices = current.devices.map(row =>
+    row.id === 'canon-r6-v' && row.title === 'Canon R6 V'
+      ? { ...row, title: 'Canon EOS R6 Mark 5' }
+      : row,
+  )
+  if (current.gearEdition < 2) {
+    for (const model of models.filter(m => m.body)) {
+      if (!devices.some(row => modelFor(row) === model)) {
+        const { id, title, text, type } = model
+        devices.push({ id, title, text, type, sample: false })
+      }
     }
   }
-  return { ...current, gearEdition: 2, devices }
+  return { ...current, gearEdition: 3, devices }
 }
