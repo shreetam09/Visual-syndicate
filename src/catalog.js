@@ -106,6 +106,13 @@ export const devices = [
 export const initialCatalog = {
   team: [
     {
+      id: 'sagar-kumar-mohakud',
+      name: 'Sagar Kumar Mohakud',
+      role: 'Founder of Visual Syndicate',
+      text: 'Sagar founded Visual Syndicate and oversees all photography and cinematography. He guides the team’s choices on lighting, framing and camera movement to shape the look of each project.',
+      image: '/sagar-mohakud.jpg',
+    },
+    {
       id: 'founder',
       name: 'P Shreetam Kumar',
       role: 'Co-Founder & Manager of Visual Syndicate',

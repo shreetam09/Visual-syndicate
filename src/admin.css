@@ -502,3 +502,15 @@
     overflow-wrap: anywhere;
   }
 }
+.profile + .profile {
+  border-top: 1px solid var(--line);
+  padding-top: clamp(36px, 5vw, 80px);
+}
+.profile > img {
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+.profile .role svg {
+  flex-shrink: 0;
+}

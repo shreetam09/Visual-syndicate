@@ -601,8 +601,25 @@ function ProfileLinks({ member }) {
   )
 }
 
+const collaboration = {
+  'sagar-kumar-mohakud': [
+    [Focus, 'Photography', 'Sagar plans the key shots with the team, from portraits to the moments that tell the story of an event.'],
+    [Clapperboard, 'Cinematography', 'He directs lighting, framing and camera movement on set.'],
+    [ScanLine, 'Review', 'He reviews the images and footage with the editors to keep the final look consistent.'],
+  ],
+  founder: [
+    [Focus, 'Client brief', 'Shreetam works with the client to define the story, the audience and what the team will deliver.'],
+    [Clapperboard, 'Crew coordination', 'He brings the crew together and plans the shoot schedule with Sagar.'],
+    [ScanLine, 'Delivery', 'He coordinates feedback with the editors and keeps the final delivery on schedule.'],
+  ],
+}
+
 function Team() {
   const { team } = useCatalog()
+  const leads = ['sagar-kumar-mohakud', 'founder']
+    .map(id => team.find(member => member.id === id))
+    .filter(Boolean)
+  const crew = team.filter(member => !leads.includes(member))
   return (
     <Page
       label="The collective"
@@ -610,43 +627,20 @@ function Team() {
       last="team"
       description="A Bhubaneswar-based media house working across film, photography and design."
     >
-      {team.length > 0 && (
-        <div className="profile">
-          {team[0].image ? (
-            <img
-              src={team[0].image}
-              alt={
-                team[0].image === '/poster.webp'
-                  ? 'The Visual Syndicate launch poster'
-                  : team[0].name
-              }
-            />
+      {leads.map(member => (
+        <article key={member.id} className="profile">
+          {member.image ? (
+            <img src={member.image} alt={member.name} />
           ) : (
-            <div className="initials">{team[0].name.charAt(0)}</div>
+            <div className="initials">{member.name.charAt(0)}</div>
           )}
           <div>
-            <Eyebrow>{team[0].role}</Eyebrow>
-            <h2>{team[0].name}</h2>
-            <p>{team[0].text}</p>
-            <ProfileLinks member={team[0]} />
+            <Eyebrow>{member.role}</Eyebrow>
+            <h2>{member.name}</h2>
+            <p>{member.text}</p>
+            <ProfileLinks member={member} />
             <h3>How we work together</h3>
-            {[
-              [
-                Focus,
-                'Photography',
-                'Portraits, event coverage and product stills.',
-              ],
-              [
-                Clapperboard,
-                'Film production',
-                'Shot planning, lighting and camera work on location.',
-              ],
-              [
-                ScanLine,
-                'Post-production',
-                'Editing, colour, graphics and social cuts.',
-              ],
-            ].map(([Icon, name, desc]) => (
+            {collaboration[member.id].map(([Icon, name, desc]) => (
               <div key={name} className="role">
                 <Icon />
                 <div>
@@ -656,11 +650,11 @@ function Team() {
               </div>
             ))}
           </div>
-        </div>
-      )}
-      {team.length > 1 && (
+        </article>
+      ))}
+      {crew.length > 0 && (
         <div className="member-grid">
-          {team.slice(1).map((m) => (
+          {crew.map((m) => (
             <article key={m.id}>
               {m.image ? (
                 <img src={m.image} alt={m.name} />
