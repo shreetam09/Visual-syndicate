@@ -108,9 +108,9 @@ export const initialCatalog = {
     {
       id: 'founder',
       name: 'P Shreetam Kumar',
-      role: 'Founder & video editor',
-      text: 'Shreetam leads Visual Syndicate and works on the edit, from choosing the first shot to refining the rhythm of the final cut.',
-      image: '/poster.webp',
+      role: 'Co-Founder & Manager of Visual Syndicate',
+      text: "Shreetam co-founded Visual Syndicate and manages the studio’s day-to-day work. He works with clients to shape each brief, brings the right crew together and keeps projects on track from the first conversation to final delivery.",
+      image: '/shreetam.jpg',
     },
   ],
   devices: devices.map(([type, title, text], i) => ({
