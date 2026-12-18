@@ -185,13 +185,13 @@ const microphone = {
   title: 'DJI Mic Mini 2',
   brand: 'DJI',
   label: 'Mic Mini 2',
-  family: 'Wireless microphone · Transmitter',
+  family: 'Wireless microphone kit',
   type: 'Sound',
   text: 'Clip the transmitter near a speaker’s collar for interviews, walk-throughs and presenter-led videos. The microphone stays close to their voice as they move away from the camera.',
   specs: [
-    ['Transmitter', 'DMMT02'],
-    ['Weight without clip or magnet', 'Approx. 11 g'],
-    ['Bluetooth', '5.3'],
+    ['Kit shown', '2 transmitters + 1 receiver'],
+    ['Charging case', 'DMMC02 · 1,950 mAh'],
+    ['Transmitter without clip or magnet', 'Approx. 11 g'],
   ],
 }
 

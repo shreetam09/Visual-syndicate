@@ -493,3 +493,54 @@
 .gear-source { min-height: 44px; }
 .gear-source svg { flex-shrink: 0; }
 .equipment .gear-source { margin-top: 8px; }
+
+.kit-views {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  padding: 3px;
+  border: 1px solid #514b3b;
+  background: #151411eb;
+  border-radius: 7px;
+}
+.gear-stage .kit-views button {
+  padding: 0 12px;
+  font-size: .82rem;
+}
+.gear-stage .kit-views button[aria-pressed='true'] {
+  background: var(--gold);
+  color: #151411;
+}
+@media (max-width: 760px) {
+  .kit-views {
+    top: 6px;
+    left: 6px;
+    padding: 1px;
+  }
+  .gear-stage .kit-views button {
+    padding: 0 8px;
+  }
+}
+
+/* Reserve both control rows so the lifted microphones stay unobstructed. */
+.mic-stage {
+  min-height: clamp(462px, 38vw, 650px);
+}
+.mic-stage canvas {
+  top: 60px;
+  height: calc(100% - 122px);
+}
+.mic-stage .gear-halo {
+  top: 50%;
+}
+@media (max-width: 760px) {
+  .mic-stage {
+    min-height: clamp(365px, 87vw, 510px);
+  }
+  .mic-stage canvas {
+    top: 54px;
+    height: calc(100% - 106px);
+  }
+}

@@ -1,3 +1,4 @@
+import { eases } from 'animejs'
 import { scrub } from './cinematic'
 import React, { useState, useEffect, useRef } from 'react'
 import {
@@ -16,10 +17,22 @@ import { modelFor } from './gearData'
 import { construct } from './gearMeshes'
 import { createView } from './turntable'
 
-function createRenderer(el, model) {
+function createRenderer(el, model, micOnly = false) {
   const { id, body } = model
-  const mesh = construct(id, body, model.optic)
+  const mesh = construct(id, body, model.optic, micOnly)
   const draw = createView(el, mesh)
+  if (id === 'dji-mic-mini-2' && !micOnly) {
+    return (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) => {
+      const lift = Math.max(0, spread)
+      const closed = Math.max(0, -spread)
+      // Fit the kit independently in each direction, including room for zoom.
+      const widthNeeded = 147 + 30 * lift - 4 * closed
+      const heightNeeded = 132 + 59 * lift - 22 * closed
+      const unit = Math.min(width / widthNeeded, height / heightNeeded)
+      draw(width, height, angle + .34 - .16 * lift, tilt + .36 - .13 * lift,
+        spread, unit * zoom)
+    }
+  }
   const lens = model.type === 'Lenses'
   const size = model.optic?.size ?? body?.size ?? { 'dji-mic-mini-2': 164, zve10: 158, z50ii: 187, n50: 154, t1770: 186, s35: 177 }[id]
   return function (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) {
@@ -29,8 +42,7 @@ function createRenderer(el, model) {
       (lens ? 0.82 : 0.42) + angle + (lens ? 0.46 : 0.64) * spread,
       (lens ? 0.34 : 0.235) + tilt,
       spread,
-      size,
-      zoom,
+      (Math.min(width, height * 1.36) / size) * zoom / (1 + spread * .43),
     )
   }
 }
@@ -57,6 +69,10 @@ function Thumb({ model }) {
   return <span ref={container} className="gear-thumb">{url && <img src={url} alt="" />}</span>
 }
 function Stage({ model }) {
+  const hasKit = model.id === 'dji-mic-mini-2'
+  const [view, setView] = useState('Kit')
+  const micOnly = view === 'Mic'
+  const kit = hasKit && !micOnly
   const canvas = useRef(),
     controls = useRef()
   const [expanded, setExpand] = useState(false),
@@ -64,14 +80,16 @@ function Stage({ model }) {
     [zoom, setZoom] = useState(false)
   useEffect(() => {
     const el = canvas.current
-    const render = createRenderer(el, model)
+    const render = createRenderer(el, model, micOnly)
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
     let yaw = reduce.matches ? 0 : -0.34,
       pitch = 0,
-      spread = 0,
+      spread = view === 'Case' ? -1 : 0,
+      from = spread,
+      elapsed = 0,
       baseScale = 1,
       scale = 1,
-      goal = 0,
+      goal = spread,
       goalScale = 1
     let auto = false,
       enter = !reduce.matches,
@@ -108,7 +126,15 @@ function Stage({ model }) {
         }
       }
       if (auto) yaw += 0.00046 * dt
-      spread += (goal - spread) * ease
+      if (kit && !reduce.matches) {
+        // Allow time to clear the lid before raising the contents.
+        const duration = Math.max(1, 620 * Math.abs(goal - from))
+        elapsed += dt
+        spread = from + (goal - from) * eases.inOutSine(Math.min(elapsed / duration, 1))
+      } else {
+        spread += (goal - spread) * ease
+      }
+      if (Math.abs(goal - spread) < .004) spread = goal
       scale += (goalScale - scale) * ease
       const changing =
         enter ||
@@ -142,7 +168,22 @@ function Stage({ model }) {
       enter = false
       setSpin(false)
     }
+    function moveTo(next) {
+      from = spread
+      elapsed = 0
+      goal = next
+      setExpand(goal === 1)
+      schedule()
+    }
     const clamp = (v) => Math.max(-1.35, Math.min(0.99, v))
+    function reset(next = micOnly ? 'Mic' : 'Kit') {
+      stop()
+      yaw = pitch = 0
+      baseScale = goalScale = 1
+      if (hasKit) setView(next)
+      setZoom(false)
+      moveTo(next === 'Case' ? -1 : 0)
+    }
     controls.current = {
       begin(e) {
         if (!e.isPrimary || e.button !== 0) return
@@ -175,9 +216,8 @@ function Stage({ model }) {
       },
       expand() {
         takeControl()
-        goal = 1 - goal
-        setExpand(!!goal)
-        schedule()
+        if (kit) setView('Kit')
+        moveTo(goal === 1 ? 0 : 1)
       },
       zoom() {
         takeControl()
@@ -185,14 +225,7 @@ function Stage({ model }) {
         setZoom(goalScale > baseScale)
         schedule()
       },
-      reset() {
-        stop()
-        yaw = pitch = goal = 0
-        baseScale = goalScale = 1
-        setExpand(false)
-        setZoom(false)
-        schedule()
-      },
+      reset,
     }
     const sizing = new ResizeObserver(schedule)
     sizing.observe(el)
@@ -210,7 +243,7 @@ function Stage({ model }) {
       observer.disconnect()
       reduce.removeEventListener('change', schedule)
     }
-  }, [model.id])
+  }, [model.id, micOnly])
   const act = (method, ...args) => controls.current?.[method](...args)
   function keydown(e) {
     const keys = {
@@ -225,13 +258,26 @@ function Stage({ model }) {
     }
     if (e.key === 'Home') act('reset')
   }
+  const kitLabel = expanded ? 'expanded kit' : view === 'Case' ? 'closed case' : 'open charging kit'
+  const subject = kit ? kitLabel : micOnly ? 'transmitter' : ''
+  const expandLabel = kit ? (expanded ? 'Dock kit' : 'Expanded view') :
+    (expanded ? 'Reassemble' : 'Exploded view')
   return (
-    <div className="gear-stage">
+    <div className={hasKit ? 'gear-stage mic-stage' : 'gear-stage'}>
       <div className="gear-halo" aria-hidden="true" />
-      <div className="viewer-tag">
-        <Rotate3d size={18} />
-        Interactive 3D
-      </div>
+      {hasKit ? (
+        <div className="kit-views" role="group" aria-label="DJI Mic Mini 2 views">
+          {['Case', 'Kit', 'Mic'].map(name => (
+            <button key={name} aria-pressed={name === view}
+              onClick={() => act('reset', name)}>{name}</button>
+          ))}
+        </div>
+      ) : (
+        <div className="viewer-tag">
+          <Rotate3d size={18} />
+          Interactive 3D
+        </div>
+      )}
       <div className="stage-tools">
         <button
           aria-label={zoom ? 'Zoom out' : 'Zoom in'}
@@ -251,8 +297,8 @@ function Stage({ model }) {
       <canvas
         tabIndex={0}
         aria-label={
-          model.title +
-          ' 3D illustration. Drag or use arrow keys to rotate. Home resets.'
+          [model.title, subject, '3D illustration. Drag or use arrow keys to rotate. Home resets.']
+            .filter(Boolean).join(' ')
         }
         ref={canvas}
         onPointerDown={(e) => act('begin', e)}
@@ -282,7 +328,7 @@ function Stage({ model }) {
           onClick={() => act('expand')}
         >
           <Layers />
-          {expanded ? 'Reassemble' : 'Exploded view'}
+          {expandLabel}
         </button>
       </div>
     </div>

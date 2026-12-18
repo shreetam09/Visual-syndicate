@@ -5,8 +5,9 @@ export function createView(canvas, objects) {
   const ctx = canvas.getContext('2d', { alpha: true })
   let width, height, bitmap, depth
   const matrix = new Matrix4(),
+    composed = new Matrix4(),
     euler = new Euler()
-  const meshes = objects.map(({ geometry, paint, slide }) => {
+  const meshes = objects.map(({ geometry, paint, slide, pose }) => {
     const { position, normal, uv } = geometry.attributes
     const index =
       geometry.index?.array ||
@@ -18,10 +19,11 @@ export function createView(canvas, objects) {
       index,
       paint,
       slide,
+      pose,
       out: new Float32Array(position.count * 6),
     }
   })
-  return function draw(w, h, yaw, pitch, spread, size, scale) {
+  return function draw(w, h, yaw, pitch, spread, unit) {
     if (w !== width || h !== height) {
       canvas.width = width = w
       canvas.height = height = h
@@ -30,11 +32,15 @@ export function createView(canvas, objects) {
     } else bitmap.data.fill(0)
     depth.fill(-10000)
     const data = bitmap.data
-    const m = matrix.makeRotationFromEuler(
-      euler.set(pitch, yaw, 0, 'XYZ'),
-    ).elements
-    const unit = ((Math.min(w, h * 1.36) / size) * scale) / (1 + spread * 0.43)
-    for (const { p, n, uv, index, paint, slide, out } of meshes) {
+    matrix.makeRotationFromEuler(euler.set(pitch, yaw, 0, 'XYZ'))
+    let m = matrix.elements
+    let previousPose
+    for (const { p, n, uv, index, paint, slide, pose, out } of meshes) {
+      // Contiguous pieces of a moving assembly share one rigid transform.
+      if (pose !== previousPose) {
+        m = pose ? composed.multiplyMatrices(matrix, pose(spread)).elements : matrix.elements
+        previousPose = pose
+      }
       const [r, g, b, gloss = 1, grain = 0, map] = paint
       const offset = slide * spread
       // A softbox reflection shifts across the coating as the optic turns.
@@ -44,10 +50,10 @@ export function createView(canvas, objects) {
         const x = p[a],
           y = p[a + 1],
           z = p[a + 2] + offset
-        const zz = m[2] * x + m[6] * y + m[10] * z
+        const zz = m[2] * x + m[6] * y + m[10] * z + m[14]
         const s = (unit * 470) / (470 - zz)
-        out[k] = w * 0.5 + (m[0] * x + m[4] * y + m[8] * z) * s
-        out[k + 1] = h * 0.5 - (m[1] * x + m[5] * y + m[9] * z) * s
+        out[k] = w * 0.5 + (m[0] * x + m[4] * y + m[8] * z + m[12]) * s
+        out[k + 1] = h * 0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) * s
         out[k + 2] = 470 / (470 - zz)
         const nx = m[0] * n[a] + m[4] * n[a + 1] + m[8] * n[a + 2]
         const ny = m[1] * n[a] + m[5] * n[a + 1] + m[9] * n[a + 2]
