@@ -108,9 +108,9 @@ export const initialCatalog = {
     {
       id: 'founder',
       name: 'P Shreetam Kumar',
-      role: 'Founder & video editor',
+      role: 'Co-Founder & Manager of Visual Syndicate',
       text: 'Shreetam leads Visual Syndicate and works on the edit, from choosing the first shot to refining the rhythm of the final cut.',
-      image: '/poster.webp',
+      image: '/shreetam.jpg',
     },
   ],
   devices: devices.map(([type, title, text], i) => ({
