@@ -137,6 +137,7 @@ test('admin can manage every section, search original enquiries and reject stale
         title: 'Test camera',
         type: 'Camera',
         text: 'For documentary shoots',
+        specUrl: 'https://example.com/camera',
       },
       projects: {
         title: 'Short Film',
@@ -170,6 +171,13 @@ test('admin can manage every section, search original enquiries and reject stale
         (r) => !before.content[kind].some((s) => r.id === s.id),
       )
       assert.ok(row)
+      if (kind === 'devices') {
+        assert.equal(row.specUrl, entry.specUrl)
+        const badUrl = await write(kind, 'PUT', {
+          version: after.version, id: row.id, entry: { ...entry, specUrl: 'http://example.com' },
+        })
+        assert.equal(badUrl.status, 400)
+      }
       if (kind === 'team') {
         for (const key of ['portfolio', 'instagram', 'linkedin'])
           assert.equal(row[key], entry[key])
@@ -229,4 +237,305 @@ test('admin can manage every section, search original enquiries and reject stale
   } finally {
     await db.close()
   }
+})
+
+test('camera inventory upgrades once and respects Studio edits and removals', async () => {
+  const { withStudioGear } = await import('../src/gearData.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const catalog = withStudioGear(initialCatalog)
+  const cameras = catalog.devices.filter(row => row.type === 'Camera')
+  assert.equal(cameras.length, 11)
+  assert.equal(new Set(cameras.map(row => row.id)).size, 11)
+  assert.ok(cameras.every(row => !row.sample))
+  const custom = { id: 'custom', type: 'Camera', title: 'Sony A7 IV', text: 'Studio notes' }
+  const existing = withStudioGear({ gearEdition: 1, devices: [custom] })
+  assert.equal(existing.devices.filter(d => d.type === 'Camera').length, 9)
+  assert.deepEqual(existing.devices[0], custom)
+  existing.devices = existing.devices.filter(d => d.id !== 'sony-fx6')
+  assert.equal(withStudioGear(existing).devices.filter(d => d.type === 'Camera').length, 8)
+})
+
+test('each studio camera has its own viewer model and the R6 rename respects saved edits', async () => {
+  const { withStudioGear, modelFor } = await import('../src/gearData.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const cameras = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Camera')
+  const ids = cameras.map(row => modelFor(row).id)
+  assert.equal(new Set(ids).size, 11)
+  const saved = { id: 'canon-r6-v', title: 'Canon R6 V', text: 'Saved details' }
+  const upgrade = row => withStudioGear({ gearEdition: 2, devices: [row] }).devices.filter(d => d.id === row.id)
+  assert.deepEqual(upgrade(saved), [{ ...saved, title: 'Canon EOS R6 Mark 5' }])
+  const custom = { ...saved, title: 'Studio camera' }
+  assert.deepEqual(upgrade(custom), [custom])
+})
+
+test('lens inventory upgrades once, with distinct optics and preserved Studio entries', async () => {
+  const { withStudioGear, modelFor } = await import('../src/gearData.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const lenses = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Lenses')
+  assert.equal(lenses.length, 19)
+  const models = lenses.map(modelFor)
+  assert.equal(new Set(models.map(m => m.id)).size, 19)
+  for (const [system, count] of [['Sony', 8], ['Nikon', 7], ['Canon', 4]]) {
+    assert.equal(models.filter(m => m.system === system).length, count)
+  }
+  assert.ok(lenses.every(d => !d.sample && d.text.length > 50))
+  const custom = { id: 'custom', type: 'Lenses', title: 'Sony 35mm GM f/1.4', text: 'Saved' }
+  const upgraded = withStudioGear({ gearEdition: 3, devices: [custom] })
+  assert.equal(upgraded.devices.filter(d => d.type === 'Lenses').length, 16)
+  assert.equal(upgraded.devices[0], custom)
+  assert.equal(modelFor(custom).id, 's35gm')
+  upgraded.devices.pop()
+  assert.equal(withStudioGear(upgraded).devices.filter(d => d.type === 'Lenses').length, 15)
+})
+
+test('every built-in 3D model links to a unique manufacturer page', async () => {
+  const { models } = await import('../src/gearData.js')
+  assert.equal(models.length, 31)
+  assert.equal(new Set(models.map(m => m.source)).size, models.length)
+  for (const model of models) {
+    const url = new URL(model.source)
+    assert.equal(url.protocol, 'https:')
+    assert.match(url.hostname, /\.(dji\.com|sony\.net|sony\.jp|nikon\.com|sigma-global\.com|tamron\.com|canon|canon\.com)$/)
+  }
+})
+
+test('DJI transmitter replaces the sample while keeping custom audio records', async () => {
+  const { withStudioGear, modelFor } = await import('../src/gearData.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const sound = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Sound')
+  assert.equal(sound.length, 1)
+  assert.equal(modelFor(sound[0]).id, 'dji-mic-mini-2')
+  assert.equal(sound[0].sample, false)
+  const sample = initialCatalog.devices.find(row => row.id === 'gear-5')
+  const custom = { ...sample, text: 'Studio microphone' }
+  const saved = withStudioGear({ gearEdition: 4, devices: [custom] })
+  assert.deepEqual(saved.devices, [custom, sound[0]])
+  saved.devices.pop()
+  assert.deepEqual(withStudioGear(saved).devices, [custom])
+  const existing = { ...sound[0], id: 'studio-mic', text: 'Our interview mic' }
+  const upgraded = withStudioGear({ gearEdition: 4, devices: [sample, existing] })
+  assert.deepEqual(upgraded.devices, [existing])
+})
+
+test('the catalogue version identifies the served gear edition and protects stale saves', async t => {
+  const { catalog, change } = await import('./studio.js')
+  const { initialCatalog } = await import('../src/catalog.js')
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const first = await catalog(db)
+  assert.notEqual(first.version, 'initial')
+  assert.equal((await catalog(db)).version, first.version)
+  const previous = JSON.stringify({ ...initialCatalog, gearEdition: 1 })
+  assert.ok(await db.saveCatalog('initial', 'saved', previous))
+  const served = await catalog(db)
+  assert.notEqual(served.version, 'saved')
+  assert.ok(served.content.devices.some(device => device.id === 'dji-mic-mini-2'))
+  const remove = version => change(new Request('https://studio.test/', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ version, id: 'dji-mic-mini-2' }),
+  }), db, {}, 'devices')
+  assert.equal((await remove('saved')).status, 409)
+  const saved = await remove(served.version)
+  assert.equal(saved.status, 200)
+  assert.deepEqual(await saved.json(), await catalog(db))
+  assert.equal((await remove(served.version)).status, 409)
+})
+
+test('an almost-full pre-upgrade catalogue still accepts edits and successive removals', async t => {
+  const { catalog, change } = await import('./studio.js')
+  const legacy = { id: 'legacy', type: 'Camera', title: 'Sony α7 IV', text: 'Saved copy' }
+  const camera = { ...legacy, id: 'sony-fx6', title: 'Sony FX6' }
+  const other = { ...legacy, id: 'second', title: 'Film camera' }
+  const data = { gearEdition: 1, devices: [legacy, camera, other], team: [], projects: [], pricing: [] }
+  const member = { name: 'Artist', role: 'Editor', text: 'a'.repeat(1500), image: '' }
+  const limit = 1500000
+  const count = Math.floor((limit - Buffer.byteLength(JSON.stringify(data))) /
+    (Buffer.byteLength(JSON.stringify({ ...member, id: '0000' })) + 1))
+  data.team = Array.from({ length: count }, (_, i) => ({ ...member, id: String(i).padStart(4, '0') }))
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const payload = JSON.stringify(data)
+  assert.ok(Buffer.byteLength(payload) <= limit)
+  assert.ok(await db.saveCatalog('initial', 'older', payload))
+  assert.ok(Buffer.byteLength(JSON.stringify((await catalog(db)).content)) > limit)
+  async function write(method, id, entry, kind = 'team') {
+    const { version } = await catalog(db)
+    return change(new Request('https://studio.test/', {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, id, entry }),
+    }), db, {}, kind)
+  }
+  assert.equal((await write('PUT', '0000', { ...member, name: 'Editor' })).status, 200)
+  const previous = await db.readCatalog()
+  assert.ok(Buffer.byteLength(previous.payload) <= limit)
+  assert.equal((await write('POST', null, { ...member, text: '音'.repeat(1500) })).status, 413)
+  assert.deepEqual(await db.readCatalog(), previous)
+  // A payload-only rollback can delete a row before a separately stored camera.
+  const rollback = JSON.parse(previous.payload)
+  assert.equal(rollback.devices.shift().id, legacy.id)
+  assert.ok(await db.saveCatalog(previous.version, 'rollback', JSON.stringify(rollback), previous.gear))
+  const restored = (await catalog(db)).content.devices
+  assert.deepEqual(restored.slice(0, 2).map(d => d.id), [camera.id, other.id])
+  assert.ok(!restored.some(row => row.title === legacy.title))
+  const fx6 = (await catalog(db)).content.devices.find(row => row.id === 'sony-fx6')
+  const tooLarge = { ...fx6, text: '音'.repeat(1500) }
+  assert.equal((await write('PUT', fx6.id, tooLarge, 'devices')).status, 413)
+  const revised = { ...fx6, text: 'Custom studio description' }
+  assert.equal((await write('PUT', fx6.id, revised, 'devices')).status, 200)
+  const reloaded = await catalog(db)
+  assert.equal(reloaded.content.devices.find(row => row.id === fx6.id).text, revised.text)
+  assert.equal((await write('DELETE', fx6.id, null, 'devices')).status, 200)
+  assert.ok(!(await catalog(db)).content.devices.some(row => row.id === fx6.id))
+  assert.ok(Buffer.byteLength((await db.readCatalog()).payload) <= limit)
+  for (const id of ['0001', '0002']) assert.equal((await write('DELETE', id)).status, 200)
+  const { content } = await catalog(db)
+  assert.equal(content.team.length, count - 2)
+  assert.equal(content.team[0].name, 'Editor')
+  assert.equal(content.devices.filter(d => d.id === 'dji-mic-mini-2').length, 1)
+})
+
+test('saved device IDs take precedence over the title of another model', async () => {
+  const { modelFor, withStudioGear } = await import('../src/gearData.js')
+  const renamed = { id: 'sony-a7-iv', title: 'Sony α7 III', type: 'Camera', text: 'Studio edit' }
+  assert.equal(modelFor(renamed).id, renamed.id)
+  const { devices } = withStudioGear({ gearEdition: 1, devices: [renamed] })
+  assert.deepEqual(devices.filter(row => row.id === renamed.id), [renamed])
+  assert.ok(devices.some(row => row.id === 'sony-a7-iii'))
+})
+
+test('edition-less catalogues retain a customised original camera exactly once', async () => {
+  const { withStudioGear, modelFor } = await import('../src/gearData.js')
+  const custom = { id: 'legacy', title: 'Sony ZV-E10', text: 'Studio camera', type: 'Camera' }
+  const upgraded = withStudioGear({ devices: [custom] })
+  const matches = upgraded.devices.filter(device => modelFor(device)?.id === 'zve10')
+  assert.deepEqual(matches, [custom])
+})
+
+test('a legacy device edit preserves the override, and current Studio can clear it', async t => {
+  const { catalog, change } = await import('./studio.js')
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const id = 'dji-mic-mini-2'
+  const find = content => content.devices.find(device => device.id === id)
+  async function save(specUrl) {
+    const { version, content } = await catalog(db)
+    const entry = { ...find(content), specUrl }
+    if (specUrl === undefined) delete entry.specUrl
+    const res = await change(new Request('https://studio.test/', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, id, entry }),
+    }), db, {}, 'devices')
+    assert.equal(res.status, 200)
+  }
+  await save('HTTPS://example.com/specifications')
+  await save(undefined)
+  assert.equal(find((await catalog(db)).content).specUrl, 'https://example.com/specifications')
+  const row = await db.readCatalog()
+  assert.ok(!row.payload.includes('example.com/specifications'))
+  const legacy = JSON.parse(row.payload)
+  // The earlier writer retained only the device fields it knew about.
+  const { type, title, sample, image } = find(legacy)
+  const index = legacy.devices.findIndex(d => d.id === id)
+  legacy.devices[index] = { id, type, title, sample, image, text: 'Updated by older Studio' }
+  assert.ok(await db.saveCatalog(row.version, 'rollback', JSON.stringify(legacy), row.gear))
+  const { content } = await catalog(db)
+  assert.equal(find(content).text, 'Updated by older Studio')
+  assert.equal(find(content).specUrl, 'https://example.com/specifications')
+  assert.equal(content.deviceLinks, undefined)
+  await save('')
+  assert.equal(find((await catalog(db)).content).specUrl, undefined)
+})
+
+test('a rollback that filled the legacy payload still allows incremental recovery', async t => {
+  const { catalog, change } = await import('./studio.js')
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const base = { gearEdition: 5, projects: [], pricing: [], devices: [
+    { id: 'test', type: 'Camera', title: 'Studio camera', text: 'Body' },
+  ], team: [
+    { id: 'one', name: 'Alpha', role: 'Editor', text: 'A', image: '' },
+    { id: 'two', name: 'Bravo', role: 'Editor', text: 'B', image: '' },
+  ] }
+  const gear = JSON.stringify({ links: { test: 'https://example.com/' + 'a'.repeat(900) } })
+  const payload = JSON.stringify(base)
+  assert.ok(await db.saveCatalog('initial', 'head', payload, gear))
+  // Simulate an older writer growing the payload without touching the gear column.
+  const fill = { id: 'last', name: 'Staff', role: 'Editor', text: 'x'.repeat(1200) }
+  base.team.push({ ...fill, text: '' })
+  const count = Math.floor((1500000 - Buffer.byteLength(JSON.stringify(base)) - 1) /
+    (Buffer.byteLength(JSON.stringify(fill)) + 1))
+  for (let i = 0; i < count; i++)
+    base.team.push({ ...fill, id: String(i).padStart(4, '0') })
+  const gap = 1500000 - Buffer.byteLength(JSON.stringify(base))
+  base.team[2].text = 'x'.repeat(gap)
+  assert.ok(await db.saveCatalog('head', 'legacy', JSON.stringify(base), gear))
+  async function write(method, id, entry) {
+    const { version } = await catalog(db)
+    return change(new Request('https://studio.test/', {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, id, entry }),
+    }), db, {}, 'team')
+  }
+  assert.equal((await write('DELETE', 'one')).status, 200)
+  const edited = { ...base.team[1], name: 'Chris' }
+  assert.equal((await write('PUT', 'two', edited)).status, 200)
+  assert.equal((await write('PUT', 'two', { ...edited, name: 'Longer' })).status, 413)
+  assert.equal((await write('DELETE', '0000')).status, 200)
+  assert.equal((await write('PUT', 'two', { ...edited, name: 'Longer' })).status, 200)
+  assert.equal((await catalog(db)).content.devices[0].specUrl, JSON.parse(gear).links.test)
+})
+
+test('pre-provisioned Studio starts without ownership and checks gear access', async t => {
+  const { PGlite } = await import('@electric-sql/pglite')
+  const { prepareStudio } = await import('./postgres.js')
+  const engine = new PGlite('memory://')
+  t.after(() => engine.close())
+  await prepareStudio(engine)
+  await engine.exec(`
+    CREATE ROLE studio_runtime;
+    GRANT USAGE ON SCHEMA public TO studio_runtime;
+    GRANT SELECT, INSERT ON enquiries TO studio_runtime;
+    GRANT SELECT, INSERT, UPDATE (id, version, payload) ON studio TO studio_runtime;
+    SET ROLE studio_runtime;
+  `)
+  await assert.rejects(prepareStudio(engine), /UPDATE on studio.gear/)
+  await engine.exec(`
+    RESET ROLE;
+    GRANT UPDATE (gear) ON studio TO studio_runtime;
+    SET ROLE studio_runtime;
+  `)
+  await prepareStudio(engine)
+  await engine.query("INSERT INTO studio(id, version, payload, gear) VALUES('catalog','v1','{}','{}')")
+  const result = await engine.query("UPDATE studio SET gear = 'updated' WHERE id = 'catalog' RETURNING gear")
+  assert.equal(result.rows[0].gear, 'updated')
+})
+
+test('a database permission rejection discards only the pending upload', async () => {
+  const { catalog, change } = await import('./studio.js')
+  const denied = Object.assign(new Error('permission denied'), { code: '42501' })
+  const db = {
+    readCatalog: async () => undefined,
+    saveCatalog: async () => { throw denied },
+  }
+  const media = new Map([['original.jpg', 'saved']])
+  const { version } = await catalog(db)
+  const photo = Buffer.from([255, 216, 255, 224, 0, 8, 0, 0, 0, 0, 255, 217])
+  const req = new Request('https://studio.test/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      version,
+      entry: { name: 'Amit', role: 'Editor' },
+      photo: 'data:image/jpeg;base64,' + photo.toString('base64'),
+    }),
+  })
+  await assert.rejects(change(req, db, {
+    put: async (id, data) => media.set(id, data),
+    delete: async id => media.delete(id),
+  }, 'team'), denied)
+  assert.deepEqual([...media.keys()], ['original.jpg'])
 })

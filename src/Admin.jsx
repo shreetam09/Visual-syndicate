@@ -430,6 +430,20 @@ function Editor({ kind, dialog, close, save }) {
                 </label>
               </>
             )}
+            {kind === 'devices' && (
+              <label>
+                Manufacturer specifications URL (optional)
+                <input
+                  name="specUrl"
+                  type="url"
+                  pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
+                  placeholder="https://"
+                  maxLength={1000}
+                  defaultValue={entry.specUrl || ''}
+                />
+                <small>Leave blank to use the built-in link when available.</small>
+              </label>
+            )}
             {['devices', 'pricing'].includes(kind) && (
               <label className="checkline">
                 <input

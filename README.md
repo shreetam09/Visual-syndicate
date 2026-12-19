@@ -49,7 +49,13 @@ The setup script creates a random 256-bit ADMIN_API_KEY in .env and preserves an
 
 With DATABASE_URL blank, a single Node process runs embedded PostgreSQL via PGlite. Data is kept in .data. Preserve this folder across restarts and do not run multiple processes against it.
 
-For a public deployment create a PostgreSQL database and set DATABASE_URL in your host's secret manager. Use your provider's TLS configuration and a database role with access to create the initial table and index in server/schema.sql. Set ADMIN_API_KEY and PORT in the server environment. Run npm ci and npm run build, then npm start. Serve the Node app behind HTTPS. Only set TRUST_PROXY_HOPS when you know the number of trusted reverse proxies. Configure backups, edge rate limiting and a retention policy for enquiries before public use. Never serve the source directory as static files.
+For a public deployment create a PostgreSQL database and set DATABASE_URL in your host's secret manager. Use your provider's TLS configuration and a database role that can provision the schema, or follow the restricted-role setup below. Set ADMIN_API_KEY and PORT in the server environment. Run npm ci and npm run build, then npm start. Serve the Node app behind HTTPS. Only set TRUST_PROXY_HOPS when you know the number of trusted reverse proxies. Configure backups, edge rate limiting and a retention policy for enquiries before public use. Never serve the source directory as static files.
+
+### Upgrading Studio
+
+For a restricted runtime role, have the database owner provision the tables and the `enquiries_created` index from `server/schema.sql` before startup. On an existing installation the table owner must also run `ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text` once. Grant the runtime role schema usage, SELECT and INSERT on `enquiries`, and SELECT, INSERT and UPDATE on `studio`, including `gear` for column-specific grants. With those objects in place startup skips schema changes and checks all three permissions on `studio.gear`. Verify a catalogue read and a disposable Studio edit with the runtime role on staging before switching traffic.
+
+Include the column in backups and keep it during a rollback. It stores specification links and, when the main catalogue would exceed 1,500,000 bytes, the additional built-in equipment. Older releases cannot display those separately stored items or links. They reappear when the current release resumes. Reload open Studio tabs after changing versions.
 
 ## Artwork and motion
 

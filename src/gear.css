@@ -31,6 +31,7 @@
   gap: clamp(32px, 4vw, 76px);
 }
 .gear-stage {
+  scroll-margin-top: clamp(90px, 8vw, 112px);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -445,5 +446,101 @@
 @media (max-width: 760px) {
   .load-gear {
     min-height: clamp(295px, 72vw, 405px);
+  }
+}
+
+.lens-kits {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.lens-kits > span {
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  font-size: .8rem;
+}
+.lens-kits .filters {
+  margin: 0;
+  gap: 12px;
+}
+.lens-kits .filters button {
+  background: transparent;
+  padding: 6px 4px;
+  color: var(--cream);
+  border: none;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.lens-kits .filters button:is(:hover, [aria-pressed=true]) {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.gear-picker button > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .lens-kits { gap: 0 12px; margin-bottom: 12px; padding-top: 6px; }
+  .lens-kits .filters { gap: 9px; }
+  .gear-picker button { flex-basis: 124px; }
+}
+.gear-source { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+.gear-source svg { flex-shrink: 0; }
+.equipment .gear-source { margin-top: 8px; }
+
+.kit-views {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  padding: 3px;
+  border: 1px solid #514b3b;
+  background: #151411eb;
+  border-radius: 7px;
+}
+.gear-stage .kit-views button {
+  padding: 0 12px;
+  font-size: .82rem;
+}
+.gear-stage .kit-views button[aria-pressed='true'] {
+  background: var(--gold);
+  color: #151411;
+}
+@media (max-width: 760px) {
+  .kit-views {
+    top: 6px;
+    left: 6px;
+    padding: 1px;
+  }
+  .gear-stage .kit-views button {
+    padding: 0 8px;
+  }
+}
+
+/* Reserve both control rows so the lifted microphones stay unobstructed. */
+.mic-stage {
+  min-height: clamp(462px, 38vw, 650px);
+}
+.mic-stage canvas {
+  top: 60px;
+  height: calc(100% - 122px);
+}
+.mic-stage .gear-halo {
+  top: 50%;
+}
+@media (max-width: 760px) {
+  .mic-stage {
+    min-height: clamp(365px, 87vw, 510px);
+  }
+  .mic-stage canvas {
+    top: 54px;
+    height: calc(100% - 106px);
   }
 }

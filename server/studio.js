@@ -10,15 +10,87 @@ export const respond = (status, data) =>
     },
   })
 const fail = (status, error) => respond(status, { error })
-export async function catalog(db) {
-  const row = await db.readCatalog()
-  return row
-    ? { version: row.version, content: withStudioGear(JSON.parse(row.payload)) }
-    : {
-        version: 'initial',
-        content: withStudioGear(structuredClone(initialCatalog)),
-      }
+
+// An inventory rollout changes the public view even before Studio saves it.
+// PostgreSQL still needs the exact stored revision for its conditional write.
+function view(revision, content) {
+  return { version: revision + ':gear-' + content.gearEdition, content }
 }
+
+// The old writer reads only payload and keeps the gear column intact. Keep
+// links out of that public payload, including when a device is removed on rollback.
+async function readStudio(db) {
+  const row = await db.readCatalog()
+  const stored = row ? JSON.parse(row.payload) : structuredClone(initialCatalog)
+  const { deviceLinks, ...data } = stored
+  const { links = deviceLinks, overflow = [], order } = row?.gear ? JSON.parse(row.gear) : {}
+  if (order) {
+    // Older releases can delete payload rows and append new ones. Keep the
+    // surviving IDs in their original order, then append any new arrivals.
+    const rank = new Map(order.map((id, i) => [id, i]))
+    const position = device => rank.get(device.id) ?? order.length
+    data.devices.push(...overflow)
+    data.devices.sort((a, b) => position(a) - position(b))
+  } else {
+    // Earlier previews used absolute positions.
+    for (const [index, device] of overflow) data.devices.splice(index, 0, device)
+  }
+  if (links) {
+    for (const device of data.devices) {
+      if (Object.hasOwn(links, device.id)) device.specUrl = links[device.id]
+    }
+  }
+  return { revision: row?.version ?? 'initial', content: withStudioGear(data) }
+}
+
+export async function catalog(db) {
+  const { revision, content } = await readStudio(db)
+  return view(revision, content)
+}
+
+const limit = 1500000
+const byteSize = record => Buffer.byteLength(JSON.stringify(record))
+const seedSizes = new Map(
+  withStudioGear({ gearEdition: 1, devices: [] }).devices.map(d => [d.id, byteSize(d)]),
+)
+
+// Only the new built-in rows get an allowance, capped at their default size.
+// Store their actual values and positions if they won't fit in the legacy
+// payload. Persisting the current edition makes removals permanent.
+function encode(content) {
+  const links = Object.create(null)
+  const records = content.devices.map(device => {
+    if (!device.specUrl) return device
+    const { specUrl, ...record } = device
+    links[record.id] = specUrl
+    return record
+  })
+  const overflow = []
+  let payload = JSON.stringify({ ...content, devices: records })
+  // URL overrides are user content even when stored separately.
+  let extra = Object.keys(links).length ? byteSize(links) : 0
+  if (Buffer.byteLength(payload) + extra > limit) {
+    const remaining = new Map(seedSizes)
+    const devices = records.filter(record => {
+      const size = remaining.get(record.id)
+      if (!size) return true
+      remaining.delete(record.id)
+      extra += Math.max(0, byteSize(record) - size)
+      overflow.push(record)
+      return false
+    })
+    payload = JSON.stringify({ ...content, devices })
+  }
+  return {
+    payload,
+    gear: JSON.stringify({
+      links, overflow,
+      order: overflow.length ? records.map(record => record.id) : undefined,
+    }),
+    usage: Buffer.byteLength(payload) + extra,
+  }
+}
+
 const conflict = () =>
   fail(
     409,
@@ -67,8 +139,15 @@ function validate(kind, x) {
   const title = field(x.title, 100),
     type = field(x.type, 60)
   if (!title || !type || type.toLowerCase() === 'all' || !text) return
-  if (kind === 'devices')
-    return { title, type, text, sample: x.sample === true }
+  if (kind === 'devices') {
+    const device = { title, type, text, sample: x.sample === true }
+    if (x.specUrl) {
+      const specUrl = profileUrl('portfolio', x.specUrl)
+      if (!specUrl) return
+      device.specUrl = specUrl
+    }
+    return device
+  }
   let link = field(x.link, 1000)
   if (link) {
     try {
@@ -107,8 +186,11 @@ export async function change(req, db, media, kind) {
   } catch {
     return invalid()
   }
-  const { version, content } = await catalog(db)
-  if (input?.version !== version) return conflict()
+  const { revision, content } = await readStudio(db)
+  if (input?.version !== view(revision, content).version) return conflict()
+  // A rollback writer only counts payload. If it filled the remaining room,
+  // allow non-growing changes so editors can reclaim space one item at a time.
+  const budget = Math.max(limit, encode(content).usage)
   const rows = content[kind],
     creating = req.method === 'POST',
     deleting = req.method === 'DELETE'
@@ -120,6 +202,9 @@ export async function change(req, db, media, kind) {
   else {
     const row = validate(kind, input.entry || {})
     if (!row) return invalid()
+    // Older forms omit this field. Current forms send an empty string to clear it.
+    if (kind === 'devices' && old?.specUrl && !Object.hasOwn(input.entry, 'specUrl'))
+      row.specUrl = old.specUrl
     row.id = old?.id || crypto.randomUUID()
     if (
       kind === 'pricing' &&
@@ -163,12 +248,21 @@ export async function change(req, db, media, kind) {
     if (creating) kind === 'projects' ? rows.unshift(row) : rows.push(row)
     else rows[index] = row
   }
-  const payload = JSON.stringify(content),
+  const encoded = encode(content),
     next = crypto.randomUUID()
-  if (new TextEncoder().encode(payload).length > 1500000)
+  if (encoded.usage > budget || Buffer.byteLength(encoded.payload) > limit)
     return fail(413, 'The catalogue has reached its storage limit.')
   if (asset) await media.put(asset, bytes)
-  if (!(await db.saveCatalog(version, next, payload))) {
+  let saved
+  try {
+    saved = await db.saveCatalog(revision, next, encoded.payload, encoded.gear)
+  } catch (error) {
+    // Permissions can change after startup. A PostgreSQL permission rejection
+    // guarantees the write failed. A lost connection can leave commit status unknown.
+    if (asset && error.code === '42501') await media.delete(asset).catch(() => {})
+    throw error
+  }
+  if (!saved) {
     if (asset) await media.delete(asset).catch(() => {})
     return conflict()
   }
@@ -177,5 +271,5 @@ export async function change(req, db, media, kind) {
     !rows.some((r) => r.image === old.image)
   )
     await media.delete(old.image.slice(11)).catch(() => {})
-  return respond(200, { version: next, content })
+  return respond(200, view(next, content))
 }

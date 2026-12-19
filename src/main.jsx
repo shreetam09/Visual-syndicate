@@ -22,6 +22,7 @@ import '@fontsource/anton/latin-400.css'
 import './style.css'
 import { KineticTitle, FocusFrame, useNavigation, useMagnets, expandProject } from './cinematic'
 import './gear.css'
+import SpecsLink from './SpecsLink'
 import { modelFor } from './gearData'
 const Gear = React.lazy(() => import('./Gear'))
 import { shutter, WaveInvite, Star, useMotion, transition } from './motion'
@@ -507,7 +508,16 @@ function Projects() {
 }
 function Devices() {
   const { devices } = useCatalog()
-  const [filter, set] = useState('All')
+  const [selection, set] = useState(() => {
+    const category = new URLSearchParams(location.search).get('category')
+    return devices.find(row => row.type.toLowerCase() === category)?.type || 'All'
+  })
+  const filter = devices.some(row => row.type === selection) ? selection : 'All'
+  const [selectedKit, setKit] = useState('All')
+  const kits = ['Sony', 'Nikon', 'Canon'].filter(system =>
+    devices.some(row => row.type === 'Lenses' && modelFor(row)?.system === system),
+  )
+  const kit = kits.includes(selectedKit) ? selectedKit : 'All'
   const icons = {
     Camera,
     Lenses: Aperture,
@@ -515,7 +525,11 @@ function Devices() {
     Lighting: Sun,
     Sound: Mic,
   }
-  const filtered = devices.filter((d) => filter === 'All' || d.type === filter)
+  const filtered = devices.filter(row => {
+    if (filter === 'All') return true
+    if (row.type !== filter) return false
+    return filter !== 'Lenses' || kit === 'All' || modelFor(row)?.system === kit
+  })
   const items = filtered.filter(modelFor),
     other = filtered.filter((d) => !modelFor(d))
   return (
@@ -530,10 +544,19 @@ function Devices() {
           </div>
           <Filters
             value={filter}
-            onChange={set}
+            onChange={value => {
+              set(value)
+              setKit('All')
+            }}
             items={devices.map((d) => d.type)}
           />
         </div>
+        {filter === 'Lenses' && kits.length > 0 && (
+          <div className="lens-kits" role="group" aria-label="Filter lenses by camera kit">
+            <span>Camera kit</span>
+            <Filters value={kit} onChange={setKit} items={kits} />
+          </div>
+        )}
         {items.length > 0 && (
           <React.Suspense
             fallback={
@@ -542,7 +565,7 @@ function Devices() {
               </p>
             }
           >
-            <Gear items={items} />
+            <Gear key={filter + kit} items={items} />
           </React.Suspense>
         )}
         {!devices.length && <p>Contact us to plan your kit.</p>}
@@ -554,7 +577,8 @@ function Devices() {
               </h2>
             )}
             <div className="equipment">
-              {other.map(({ id, type, title, text, image, sample }) => {
+              {other.map(device => {
+                const { id, type, title, text, image, sample } = device
                 const Icon = Object.hasOwn(icons, type) ? icons[type] : Camera
                 return (
                   <article key={id}>
@@ -570,6 +594,7 @@ function Devices() {
                       </small>
                       <h3>{title}</h3>
                       <p>{text}</p>
+                      <SpecsLink device={device} />
                     </div>
                   </article>
                 )

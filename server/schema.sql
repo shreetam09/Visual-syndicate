@@ -12,5 +12,6 @@ CREATE INDEX IF NOT EXISTS enquiries_created ON enquiries(created DESC);
 CREATE TABLE IF NOT EXISTS studio (
   id text PRIMARY KEY,
   version text NOT NULL,
-  payload text NOT NULL
+  payload text NOT NULL,
+  gear text
 );
