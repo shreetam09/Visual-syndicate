@@ -441,3 +441,43 @@ test('a legacy device edit preserves the override, and current Studio can clear 
   await save('')
   assert.equal(find((await catalog(db)).content).specUrl, undefined)
 })
+
+test('a rollback that filled the legacy payload still allows incremental recovery', async t => {
+  const { catalog, change } = await import('./studio.js')
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const base = { gearEdition: 5, projects: [], pricing: [], devices: [
+    { id: 'test', type: 'Camera', title: 'Studio camera', text: 'Body' },
+  ], team: [
+    { id: 'one', name: 'Alpha', role: 'Editor', text: 'A', image: '' },
+    { id: 'two', name: 'Bravo', role: 'Editor', text: 'B', image: '' },
+  ] }
+  const gear = JSON.stringify({ links: { test: 'https://example.com/' + 'a'.repeat(900) } })
+  const payload = JSON.stringify(base)
+  assert.ok(await db.saveCatalog('initial', 'head', payload, gear))
+  // Simulate an older writer growing the payload without touching the gear column.
+  const fill = { id: 'last', name: 'Staff', role: 'Editor', text: 'x'.repeat(1200) }
+  base.team.push({ ...fill, text: '' })
+  const count = Math.floor((1500000 - Buffer.byteLength(JSON.stringify(base)) - 1) /
+    (Buffer.byteLength(JSON.stringify(fill)) + 1))
+  for (let i = 0; i < count; i++)
+    base.team.push({ ...fill, id: String(i).padStart(4, '0') })
+  const gap = 1500000 - Buffer.byteLength(JSON.stringify(base))
+  base.team[2].text = 'x'.repeat(gap)
+  assert.ok(await db.saveCatalog('head', 'legacy', JSON.stringify(base), gear))
+  async function write(method, id, entry) {
+    const { version } = await catalog(db)
+    return change(new Request('https://studio.test/', {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, id, entry }),
+    }), db, {}, 'team')
+  }
+  assert.equal((await write('DELETE', 'one')).status, 200)
+  const edited = { ...base.team[1], name: 'Chris' }
+  assert.equal((await write('PUT', 'two', edited)).status, 200)
+  assert.equal((await write('PUT', 'two', { ...edited, name: 'Longer' })).status, 413)
+  assert.equal((await write('DELETE', '0000')).status, 200)
+  assert.equal((await write('PUT', 'two', { ...edited, name: 'Longer' })).status, 200)
+  assert.equal((await catalog(db)).content.devices[0].specUrl, JSON.parse(gear).links.test)
+})

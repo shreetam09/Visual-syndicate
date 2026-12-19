@@ -71,8 +71,11 @@ function encode(content) {
     })
     payload = JSON.stringify({ ...content, devices })
   }
-  if (Buffer.byteLength(payload) + extra > limit) return
-  return { payload, gear: JSON.stringify({ links, overflow }) }
+  return {
+    payload,
+    gear: JSON.stringify({ links, overflow }),
+    usage: Buffer.byteLength(payload) + extra,
+  }
 }
 
 const conflict = () =>
@@ -172,6 +175,9 @@ export async function change(req, db, media, kind) {
   }
   const { revision, content } = await readStudio(db)
   if (input?.version !== view(revision, content).version) return conflict()
+  // A rollback writer only counts payload. If it filled the remaining room,
+  // allow non-growing changes so editors can reclaim space one item at a time.
+  const budget = Math.max(limit, encode(content).usage)
   const rows = content[kind],
     creating = req.method === 'POST',
     deleting = req.method === 'DELETE'
@@ -231,7 +237,7 @@ export async function change(req, db, media, kind) {
   }
   const encoded = encode(content),
     next = crypto.randomUUID()
-  if (!encoded)
+  if (encoded.usage > budget || Buffer.byteLength(encoded.payload) > limit)
     return fail(413, 'The catalogue has reached its storage limit.')
   if (asset) await media.put(asset, bytes)
   if (!(await db.saveCatalog(revision, next, encoded.payload, encoded.gear))) {
