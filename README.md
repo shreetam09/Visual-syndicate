@@ -15,6 +15,24 @@ npm start
 
 Open http://localhost:3000. For development use `npm run dev` instead of the last two commands. Refresh after editing. Keep the dev server on your own computer. Run `npm test` to test the API against a separate temporary PostgreSQL database.
 
+## Where to look when debugging
+
+Start with the feature in the table. All paths are relative to `src/`.
+
+| Feature | Files |
+| --- | --- |
+| Routing, navigation and catalogue loading | `main.jsx` |
+| Shared page layout, links, filters and catalogue context | `Page.jsx` |
+| Homepage, showreel and projects gallery | `pages/Portfolio.jsx` |
+| Devices, team, pricing and contact | `pages/Devices.jsx`, `pages/Team.jsx`, `pages/Pricing.jsx`, `pages/Contact.jsx` |
+| Homepage process | `ProductionLine.jsx` controls playback and `ProductionScene.jsx` draws the SVG |
+| 3D controls and rendering | `Gear.jsx`, `gearMeshes.js` and `turntable.js` |
+| Model shapes and materials | `meshes/cameras.js`, `meshes/lenses.js`, `meshes/microphone.js` and shared `meshes/primitives.js` |
+| Equipment descriptions and specifications | `gearData.js` and `lenses.js` |
+| Studio access, inbox and collections | `Admin.jsx` |
+| Studio forms, uploads and dialogs | `AdminEditor.jsx` and `AdminOverlay.jsx` |
+| Base styles, breakpoints and animation styles | `style.css`, `responsive.css` and `effects.css` |
+
 ## Studio admin
 
 Open /admin or select Studio admin in the footer. On Node, unlock with the generated ADMIN_API_KEY from .env over localhost or HTTPS. The panel keeps the key only in memory for that tab. Use Lock when finished. The admin pages work on phones and desktops.

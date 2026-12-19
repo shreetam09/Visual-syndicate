@@ -12,9 +12,11 @@ Open http://127.0.0.1:3000/ and check that `/api/catalog` returns JSON. The dev 
 
 ## Find the right files
 
-- `src/main.jsx` handles routing, galleries, the showreel, team, pricing and the enquiry form. The homepage process sequence lives in `src/ProductionLine.jsx` and `src/production.css`. Other transitions live in `src/motion.jsx`.
-- The interactive cameras and lenses use `src/Gear.jsx`, `src/gearData.js`, `src/gearMeshes.js` and `src/turntable.js`. Check both touch and pointer controls when changing them.
-- `src/Admin.jsx` manages the catalogue and inbox. `src/catalog.js` provides initial content. Saved database entries take precedence. Preserve admin edits and the version check that prevents stale saves.
+Keep related code together. When a source file approaches 600–700 lines, look for a feature or component to move into its own file. See the debugging guide in README.md for the file map.
+
+- `src/main.jsx` handles routing and catalogue loading. Public pages live in `src/pages/` and share components from `src/Page.jsx`. `src/ProductionLine.jsx` controls the homepage process animation and `src/ProductionScene.jsx` contains the illustration. Other transitions live in `src/motion.jsx` and `src/cinematic.jsx`.
+- `src/Gear.jsx` controls the viewer. `src/gearMeshes.js` selects a model from `src/meshes/` and `src/turntable.js` renders it. Check both touch and pointer controls when changing them.
+- `src/Admin.jsx` manages the catalogue and inbox. `src/AdminEditor.jsx` handles forms and uploads. `src/catalog.js` provides initial content. Saved database entries take precedence. Preserve admin edits and the version check that prevents stale saves.
 - `server/index.js` serves the site and API. See `server/api.js`, `server/studio.js`, `server/postgres.js` and `server/schema.sql` for authentication, validation and persistence. Uploads use `server/local-media.js`.
 - `public/` contains the logo, posters and portfolio artwork. Keep the black, cream and gold styling, and retain the distinction between concept work and real projects.
 
