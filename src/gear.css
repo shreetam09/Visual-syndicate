@@ -209,10 +209,19 @@
 }
 .gear-source {
   width: fit-content;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--gold);
   gap: 8px;
   font-size: 0.91rem;
   font-weight: 600;
+}
+.gear-source svg {
+  flex-shrink: 0;
+}
+.equipment .gear-source {
+  margin-top: 8px;
 }
 .gear-source:hover {
   text-decoration: underline;
@@ -357,7 +366,7 @@
     padding: 0 5vw 4px;
   }
   .gear-picker button {
-    flex: 1 0 113px;
+    flex: 1 0 124px;
     scroll-snap-align: center;
     padding: 6px 4px 9px;
     gap: 3px;
@@ -488,12 +497,7 @@
 @media (max-width: 760px) {
   .lens-kits { gap: 0 12px; margin-bottom: 12px; padding-top: 6px; }
   .lens-kits .filters { gap: 9px; }
-  .gear-picker button { flex-basis: 124px; }
 }
-.gear-source { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
-.gear-source svg { flex-shrink: 0; }
-.equipment .gear-source { margin-top: 8px; }
-
 .kit-views {
   position: absolute;
   z-index: 1;

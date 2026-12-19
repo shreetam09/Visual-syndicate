@@ -1,4 +1,4 @@
-export const packages = [
+const packages = [
   {
     name: 'Photography',
     price: '5,000',
@@ -30,12 +30,7 @@ export const packages = [
     ],
   },
 ]
-export const services = [
-  ...packages.map((item) => item.name),
-  'Design',
-  'Custom project',
-]
-export const projects = [
+const projects = [
   {
     title: 'After the Encore',
     type: 'Events',
@@ -70,7 +65,7 @@ export const projects = [
     text: 'The portrait edition of our launch artwork. Film perforations frame the message for a vertical feed, with our creative disciplines set alongside the collage.',
   },
 ]
-export const devices = [
+const devices = [
   [
     'Camera',
     'Full-frame mirrorless',

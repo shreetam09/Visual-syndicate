@@ -1,15 +1,6 @@
 import { servicesFor, initialCatalog } from '../src/catalog.js'
-import { catalog, change } from './studio.js'
+import { catalog, change, fail, respond } from './studio.js'
 
-const respond = (status, data) =>
-  Response.json(data, {
-    status,
-    headers: {
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  })
-const fail = (status, error) => respond(status, { error })
 const clean = (v) => (typeof v === 'string' ? v.trim() : '')
 const attempts = new Map()
 function limited(ip) {

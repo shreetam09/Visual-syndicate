@@ -110,16 +110,10 @@ img[hidden] {
   width: min(87.5%, 1440px);
   margin-inline: auto;
 }
-header {
-  border-bottom: 1px solid #ffffff20;
-  position: relative;
-  z-index: 3;
-}
 .top,
 .bottom,
 .actions,
 .heading,
-.invite,
 .location,
 .bottom > span,
 nav,
@@ -136,7 +130,6 @@ summary {
 .top,
 .heading,
 .bottom,
-.invite,
 summary {
   justify-content: space-between;
 }
@@ -402,12 +395,10 @@ h2 {
   align-items: center;
 }
 .studio,
-.invite,
 footer {
   border-top: 1px solid var(--line);
 }
-.studio,
-.invite {
+.studio {
   padding-block: clamp(52px, 6vw, 108px);
 }
 .studio h2,
@@ -827,7 +818,7 @@ dialog::backdrop {
   .profile,
   .contact,
   .rates {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .hero {
     padding: 42px 0 20px;
@@ -894,11 +885,6 @@ dialog::backdrop {
   .profile img {
     max-width: 470px;
     justify-self: center;
-  }
-  .invite {
-    align-items: start;
-    flex-direction: column;
-    gap: 24px;
   }
   .page h1,
   .contact h1 {
@@ -1009,15 +995,6 @@ dialog::backdrop {
 .studio > img {
   width: 100%;
 }
-@media (max-width: 730px) {
-  .hero,
-  .studio,
-  .profile,
-  .contact,
-  .rates {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .star {
   display: inline-block;
   width: 0.79em;
@@ -1027,6 +1004,8 @@ dialog::backdrop {
   filter: drop-shadow(0 5px 10px #de8f001c);
 }
 header {
+  border-bottom: 1px solid #ffffff20;
+  z-index: 3;
   position: sticky;
   top: 0;
   background: #0c0c0bf5;
@@ -1268,141 +1247,6 @@ nav a:is(:hover, [aria-current]):after {
   100% {
     transform: scaleY(1.33);
     opacity: 1;
-  }
-}
-.device-title {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 58% 42%;
-  position: relative;
-}
-.device-title h1 {
-  font-size: min(7vw, 7.3rem);
-}
-.device-title .desc {
-  max-width: 90%;
-}
-.optic {
-  width: 100%;
-  height: clamp(300px, 28vw, 460px);
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  place-items: center;
-}
-.optic canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  inset: 0;
-}
-.lens-orbit {
-  position: absolute;
-  width: 79%;
-  aspect-ratio: 1.95;
-  border: 1px solid #f6bc2a88;
-  border-radius: 50%;
-  transform: rotate(-28deg);
-  z-index: -1;
-  background: radial-gradient(ellipse, #f6b72116, transparent 67%);
-}
-.lens-orbit:after {
-  content: '';
-  background: url(/star.svg) center/contain no-repeat;
-  width: 13%;
-  aspect-ratio: 1;
-  right: 1%;
-  position: absolute;
-  top: 15%;
-  transform: rotate(28deg);
-}
-.lens-hint {
-  position: absolute;
-  bottom: -16px;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--gold);
-  font-weight: 600;
-  font-size: 0.96rem;
-}
-.lens-fallback {
-  width: 50%;
-  aspect-ratio: 1;
-  position: relative;
-  transform: rotate(-20deg);
-}
-.lens-fallback i {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 6px double #4c4944;
-  box-shadow:
-    0 4px 0 #888,
-    0 14px 0 #1b1916,
-    0 16px 0 var(--gold);
-  background: radial-gradient(
-    circle at 36% 20%,
-    #6a8b94,
-    #010102 35%,
-    #26221d 36%,
-    #0b0b0a 52%,
-    #444 53%,
-    #161616 56%
-  );
-  transform: perspective(450px) rotateX(26deg) rotateY(-25deg)
-    translateZ(var(--spread, 0px));
-  transition: transform 0.6s;
-}
-.lens-fallback i:nth-child(1) {
-  --spread: -52px;
-}
-.lens-fallback i:nth-child(2) {
-  --spread: -29px;
-}
-.lens-fallback i:nth-child(3) {
-  --spread: -14px;
-}
-.expanded i:nth-child(1) {
-  --spread: -152px;
-}
-.expanded i:nth-child(2) {
-  --spread: -75px;
-}
-.expanded i:nth-child(4) {
-  --spread: 75px;
-}
-@media (max-width: 730px) {
-  .device-title {
-    grid-template-columns: 100%;
-  }
-  .device-title h1 {
-    font-size: 12vw;
-  }
-  .optic {
-    height: 250px;
-    margin: 12px auto 30px;
-  }
-  .lens-orbit {
-    max-width: 300px;
-  }
-  .lens-fallback {
-    max-width: 165px;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .lens-fallback {
-    animation: lens-turn 7s ease-in-out infinite;
-  }
-  @keyframes lens-turn {
-    0%,
-    100% {
-      transform: perspective(700px) rotate(-18deg) rotateX(-8deg) rotateY(-6deg);
-    }
-    50% {
-      transform: perspective(700px) rotate(-6deg) rotateX(-20deg) rotateY(25deg);
-    }
   }
 }
 @media (max-width: 420px) {

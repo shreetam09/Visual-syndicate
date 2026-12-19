@@ -9,7 +9,7 @@ export const respond = (status, data) =>
       'X-Content-Type-Options': 'nosniff',
     },
   })
-const fail = (status, error) => respond(status, { error })
+export const fail = (status, error) => respond(status, { error })
 
 // An inventory rollout changes the public view even before Studio saves it.
 // PostgreSQL still needs the exact stored revision for its conditional write.
@@ -245,8 +245,9 @@ export async function change(req, db, media, kind) {
       if (kind === 'projects' && !row.image)
         return fail(400, 'Choose a cover image for this project.')
     }
-    if (creating) kind === 'projects' ? rows.unshift(row) : rows.push(row)
-    else rows[index] = row
+    if (!creating) rows[index] = row
+    else if (kind === 'projects') rows.unshift(row)
+    else rows.push(row)
   }
   const encoded = encode(content),
     next = crypto.randomUUID()

@@ -32,7 +32,7 @@ function texture(w, h, draw) {
   return [0, 0, 0, 0, 0, ctx.getImageData(0, 0, w, h)]
 }
 function lettering(str, style = 'bold 90px Arial', color = '#eeeae1') {
-  return texture(512, 120, (ctx, w, h) => {
+  return texture(512, 120, (ctx, w) => {
     ctx.fillStyle = color
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
