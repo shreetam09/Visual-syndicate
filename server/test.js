@@ -52,6 +52,7 @@ test('PostgreSQL stores a brief across restarts and only releases it with the co
     const { enquiries } = await (await read(ctx, ctx.adminKey)).json()
     assert.equal(enquiries.length, 1)
     const { created, ...saved } = enquiries[0]
+    assert.ok(Number.isFinite(Date.parse(created)))
     assert.deepEqual(saved, { ...sample, id })
   } finally {
     await ctx.db.close()

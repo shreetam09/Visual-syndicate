@@ -567,7 +567,7 @@ function Collection({ access, kind, catalog, setCatalog }) {
           <h3>Add your first {label}</h3>
         </div>
       )}
-      {rows.map((r, i) => (
+      {rows.map((r) => (
         <div className="admin-row" key={r.id}>
           {r.image ? (
             <img alt="" src={r.image} />

@@ -43,7 +43,6 @@ const originalModels = [
     label: 'ZV-E10',
     brand: 'Sony',
     family: 'Mirrorless camera',
-    mount: 'Sony E',
     text: 'For solo vlogs and product demos. The flip-out screen lets you check your framing while you speak or hold a product up to the lens.',
     specs: [
       ['Sensor', '24.2 MP APS-C'],
@@ -59,7 +58,6 @@ const originalModels = [
     label: 'Z50 II',
     brand: 'Nikon',
     family: 'Mirrorless camera',
-    mount: 'Nikon Z',
     text: 'For sports, dance and live events. Follow the action through the viewfinder, or record a fast move in 4K at 60p for slow-motion playback.',
     specs: [
       ['Sensor', '20.9 MP DX (APS-C)'],
@@ -76,7 +74,6 @@ const originalModels = [
     label: '50mm f/1.4',
     brand: 'Nikon',
     family: 'NIKKOR Z · Standard prime',
-    mount: 'Nikon Z',
     text: 'For portraits and detail shots. A wide aperture softens a busy background so a face, a wedding ring or a small product stands out.',
     specs: [
       ['Focal length', '50 mm'],
@@ -93,7 +90,6 @@ const originalModels = [
     label: '17–70mm f/2.8',
     brand: 'Tamron',
     family: 'Di III-A VC RXD · Standard zoom',
-    mount: 'Sony E',
     text: 'For events where the scene changes quickly. Zoom out for the whole venue, then zoom in for a reaction without stopping to change lenses.',
     specs: [
       ['Focal length', '17–70 mm'],
@@ -110,7 +106,6 @@ const originalModels = [
     label: '35mm f/1.4',
     brand: 'Sigma',
     family: 'DG DN Art · Wide prime',
-    mount: 'Sony E',
     text: 'For interviews and street portraits in available light. Frame a person with some of their surroundings to show where their story takes place.',
     specs: [
       ['Focal length', '35 mm'],
