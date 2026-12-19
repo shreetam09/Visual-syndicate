@@ -168,10 +168,13 @@ test('admin can manage every section, search original enquiries and reject stale
       })
       assert.equal(create.status, 200)
       const after = await state()
-      const row = after.content[kind].find(
-        (r) => !before.content[kind].some((s) => r.id === s.id),
-      )
+      const previousIds = before.content[kind].map((item) => item.id)
+      const row = after.content[kind].find((item) => !previousIds.includes(item.id))
       assert.ok(row)
+      const expectedIds = kind === 'projects'
+        ? [row.id, ...previousIds]
+        : [...previousIds, row.id]
+      assert.deepEqual(after.content[kind].map((item) => item.id), expectedIds)
       if (kind === 'devices') {
         assert.equal(row.specUrl, entry.specUrl)
         const badUrl = await write(kind, 'PUT', {
@@ -209,6 +212,7 @@ test('admin can manage every section, search original enquiries and reject stale
       assert.equal((await write(kind, 'PUT', body)).status, 200)
       assert.equal((await write(kind, 'PUT', body)).status, 409)
       const fresh = await state()
+      assert.deepEqual(fresh.content[kind].map((item) => item.id), expectedIds)
       if (kind === 'team') {
         const updated = fresh.content.team.find((m) => m.id === row.id)
         assert.equal(updated.instagram, undefined)

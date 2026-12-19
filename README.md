@@ -61,4 +61,6 @@ Include the column in backups and keep it during a rollback. It stores specifica
 
 The first run uses seed data from src/catalog.js. After the first edit the database is authoritative. The original logo, banner and poster are in public. The homepage collage and three labelled studies were generated for this design. Replace sample entries through Studio admin before a commercial launch.
 
-Motion is implemented in src/motion.jsx, src/Lens.jsx, src/optics.js and src/style.css. The Devices page shows an interactive 3D lens with a CSS alternative on devices without WebGL. The page shutter, waveform and layered lens were inspired by the supplied transition reference. The source video and its audio are not distributed.
+`src/motion.jsx` and `src/cinematic.jsx` use Anime.js for page transitions and interactive effects. The supplied transition reference inspired the page shutter, waveform and layered lens. The source video and its audio are not distributed.
+
+On the Devices page, `src/Gear.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
