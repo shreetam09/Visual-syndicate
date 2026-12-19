@@ -13,19 +13,13 @@ export async function openPostgres(connectionString, folder = './.data') {
     const { PGlite } = await import('@electric-sql/pglite')
     engine = new PGlite(folder)
   }
-  const schema = await readFile(
-    new URL('./schema.sql', import.meta.url),
-    'utf8',
-  )
-  if (connectionString) await engine.query(schema)
-  else await engine.exec(schema)
-  // An existing installation can run with an unprivileged runtime role
-  // after a table owner has applied the one-time migration.
-  const gearColumn = await engine.query(
-    "SELECT 1 FROM pg_attribute WHERE attrelid = 'studio'::regclass AND attname = 'gear' AND NOT attisdropped",
-  )
-  if (!gearColumn.rows.length)
-    await engine.query('ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text')
+  const close = () => (connectionString ? engine.end() : engine.close())
+  try {
+    await prepareStudio(engine)
+  } catch (error) {
+    await close()
+    throw error
+  }
   return {
     insert: (values) =>
       engine.query(
@@ -66,6 +60,33 @@ export async function openPostgres(connectionString, folder = './.data') {
       )
       return { enquiries: rows, total: Number(count.rows[0].n) }
     },
-    close: () => (connectionString ? engine.end() : engine.close()),
+    close,
   }
+}
+
+// Skip all schema changes for a runtime role on a provisioned database.
+// Even CREATE INDEX IF NOT EXISTS can require ownership of enquiries.
+export async function prepareStudio(engine) {
+  const ready = await engine.query(`
+    SELECT to_regclass('enquiries') IS NOT NULL
+       AND to_regclass('enquiries_created') IS NOT NULL
+       AND to_regclass('studio') IS NOT NULL AS provisioned
+  `)
+  if (!ready.rows[0].provisioned) {
+    const schema = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
+    if (engine.exec) await engine.exec(schema)
+    else await engine.query(schema)
+  }
+  const column = await engine.query(
+    "SELECT 1 FROM pg_attribute WHERE attrelid = 'studio'::regclass AND attname = 'gear' AND NOT attisdropped",
+  )
+  if (!column.rows.length)
+    await engine.query('ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text')
+  const access = await engine.query(`
+    SELECT has_column_privilege('studio', 'gear', 'SELECT')
+       AND has_column_privilege('studio', 'gear', 'INSERT')
+       AND has_column_privilege('studio', 'gear', 'UPDATE') AS allowed
+  `)
+  if (!access.rows[0].allowed)
+    throw new Error('Studio requires SELECT, INSERT and UPDATE on studio.gear.')
 }

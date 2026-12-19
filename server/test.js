@@ -488,3 +488,54 @@ test('a rollback that filled the legacy payload still allows incremental recover
   assert.equal((await write('PUT', 'two', { ...edited, name: 'Longer' })).status, 200)
   assert.equal((await catalog(db)).content.devices[0].specUrl, JSON.parse(gear).links.test)
 })
+
+test('pre-provisioned Studio starts without ownership and checks gear access', async t => {
+  const { PGlite } = await import('@electric-sql/pglite')
+  const { prepareStudio } = await import('./postgres.js')
+  const engine = new PGlite('memory://')
+  t.after(() => engine.close())
+  await prepareStudio(engine)
+  await engine.exec(`
+    CREATE ROLE studio_runtime;
+    GRANT USAGE ON SCHEMA public TO studio_runtime;
+    GRANT SELECT, INSERT ON enquiries TO studio_runtime;
+    GRANT SELECT, INSERT, UPDATE (id, version, payload) ON studio TO studio_runtime;
+    SET ROLE studio_runtime;
+  `)
+  await assert.rejects(prepareStudio(engine), /UPDATE on studio.gear/)
+  await engine.exec(`
+    RESET ROLE;
+    GRANT UPDATE (gear) ON studio TO studio_runtime;
+    SET ROLE studio_runtime;
+  `)
+  await prepareStudio(engine)
+  await engine.query("INSERT INTO studio(id, version, payload, gear) VALUES('catalog','v1','{}','{}')")
+  const result = await engine.query("UPDATE studio SET gear = 'updated' WHERE id = 'catalog' RETURNING gear")
+  assert.equal(result.rows[0].gear, 'updated')
+})
+
+test('a database permission rejection discards only the pending upload', async () => {
+  const { catalog, change } = await import('./studio.js')
+  const denied = Object.assign(new Error('permission denied'), { code: '42501' })
+  const db = {
+    readCatalog: async () => undefined,
+    saveCatalog: async () => { throw denied },
+  }
+  const media = new Map([['original.jpg', 'saved']])
+  const { version } = await catalog(db)
+  const photo = Buffer.from([255, 216, 255, 224, 0, 8, 0, 0, 0, 0, 255, 217])
+  const req = new Request('https://studio.test/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      version,
+      entry: { name: 'Amit', role: 'Editor' },
+      photo: 'data:image/jpeg;base64,' + photo.toString('base64'),
+    }),
+  })
+  await assert.rejects(change(req, db, {
+    put: async (id, data) => media.set(id, data),
+    delete: async id => media.delete(id),
+  }, 'team'), denied)
+  assert.deepEqual([...media.keys()], ['original.jpg'])
+})

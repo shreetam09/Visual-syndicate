@@ -253,7 +253,16 @@ export async function change(req, db, media, kind) {
   if (encoded.usage > budget || Buffer.byteLength(encoded.payload) > limit)
     return fail(413, 'The catalogue has reached its storage limit.')
   if (asset) await media.put(asset, bytes)
-  if (!(await db.saveCatalog(revision, next, encoded.payload, encoded.gear))) {
+  let saved
+  try {
+    saved = await db.saveCatalog(revision, next, encoded.payload, encoded.gear)
+  } catch (error) {
+    // Permissions can change after startup. A PostgreSQL permission rejection
+    // guarantees the write failed. A lost connection can leave commit status unknown.
+    if (asset && error.code === '42501') await media.delete(asset).catch(() => {})
+    throw error
+  }
+  if (!saved) {
     if (asset) await media.delete(asset).catch(() => {})
     return conflict()
   }
