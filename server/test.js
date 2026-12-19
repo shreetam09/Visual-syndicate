@@ -345,7 +345,9 @@ test('the catalogue version identifies the served gear edition and protects stal
 test('an almost-full pre-upgrade catalogue still accepts edits and successive removals', async t => {
   const { catalog, change } = await import('./studio.js')
   const legacy = { id: 'legacy', type: 'Camera', title: 'Sony α7 IV', text: 'Saved copy' }
-  const data = { gearEdition: 1, devices: [legacy], team: [], projects: [], pricing: [] }
+  const camera = { ...legacy, id: 'sony-fx6', title: 'Sony FX6' }
+  const other = { ...legacy, id: 'second', title: 'Film camera' }
+  const data = { gearEdition: 1, devices: [legacy, camera, other], team: [], projects: [], pricing: [] }
   const member = { name: 'Artist', role: 'Editor', text: 'a'.repeat(1500), image: '' }
   const limit = 1500000
   const count = Math.floor((limit - Buffer.byteLength(JSON.stringify(data))) /
@@ -370,8 +372,13 @@ test('an almost-full pre-upgrade catalogue still accepts edits and successive re
   assert.ok(Buffer.byteLength(previous.payload) <= limit)
   assert.equal((await write('POST', null, { ...member, text: '音'.repeat(1500) })).status, 413)
   assert.deepEqual(await db.readCatalog(), previous)
-  assert.equal((await write('DELETE', legacy.id, null, 'devices')).status, 200)
-  assert.ok(!(await catalog(db)).content.devices.some(row => row.title === legacy.title))
+  // A payload-only rollback can delete a row before a separately stored camera.
+  const rollback = JSON.parse(previous.payload)
+  assert.equal(rollback.devices.shift().id, legacy.id)
+  assert.ok(await db.saveCatalog(previous.version, 'rollback', JSON.stringify(rollback), previous.gear))
+  const restored = (await catalog(db)).content.devices
+  assert.deepEqual(restored.slice(0, 2).map(d => d.id), [camera.id, other.id])
+  assert.ok(!restored.some(row => row.title === legacy.title))
   const fx6 = (await catalog(db)).content.devices.find(row => row.id === 'sony-fx6')
   const tooLarge = { ...fx6, text: '音'.repeat(1500) }
   assert.equal((await write('PUT', fx6.id, tooLarge, 'devices')).status, 413)

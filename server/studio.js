@@ -23,8 +23,18 @@ async function readStudio(db) {
   const row = await db.readCatalog()
   const stored = row ? JSON.parse(row.payload) : structuredClone(initialCatalog)
   const { deviceLinks, ...data } = stored
-  const { links = deviceLinks, overflow = [] } = row?.gear ? JSON.parse(row.gear) : {}
-  for (const [index, device] of overflow) data.devices.splice(index, 0, device)
+  const { links = deviceLinks, overflow = [], order } = row?.gear ? JSON.parse(row.gear) : {}
+  if (order) {
+    // Older releases can delete payload rows and append new ones. Keep the
+    // surviving IDs in their original order, then append any new arrivals.
+    const rank = new Map(order.map((id, i) => [id, i]))
+    const position = device => rank.get(device.id) ?? order.length
+    data.devices.push(...overflow)
+    data.devices.sort((a, b) => position(a) - position(b))
+  } else {
+    // Earlier previews used absolute positions.
+    for (const [index, device] of overflow) data.devices.splice(index, 0, device)
+  }
   if (links) {
     for (const device of data.devices) {
       if (Object.hasOwn(links, device.id)) device.specUrl = links[device.id]
@@ -61,19 +71,22 @@ function encode(content) {
   let extra = Object.keys(links).length ? byteSize(links) : 0
   if (Buffer.byteLength(payload) + extra > limit) {
     const remaining = new Map(seedSizes)
-    const devices = records.filter((record, index) => {
+    const devices = records.filter(record => {
       const size = remaining.get(record.id)
       if (!size) return true
       remaining.delete(record.id)
       extra += Math.max(0, byteSize(record) - size)
-      overflow.push([index, record])
+      overflow.push(record)
       return false
     })
     payload = JSON.stringify({ ...content, devices })
   }
   return {
     payload,
-    gear: JSON.stringify({ links, overflow }),
+    gear: JSON.stringify({
+      links, overflow,
+      order: overflow.length ? records.map(record => record.id) : undefined,
+    }),
     usage: Buffer.byteLength(payload) + extra,
   }
 }

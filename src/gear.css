@@ -490,7 +490,7 @@
   .lens-kits .filters { gap: 9px; }
   .gear-picker button { flex-basis: 124px; }
 }
-.gear-source { min-height: 44px; }
+.gear-source { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
 .gear-source svg { flex-shrink: 0; }
 .equipment .gear-source { margin-top: 8px; }
 

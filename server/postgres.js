@@ -19,6 +19,13 @@ export async function openPostgres(connectionString, folder = './.data') {
   )
   if (connectionString) await engine.query(schema)
   else await engine.exec(schema)
+  // An existing installation can run with an unprivileged runtime role
+  // after a table owner has applied the one-time migration.
+  const gearColumn = await engine.query(
+    "SELECT 1 FROM pg_attribute WHERE attrelid = 'studio'::regclass AND attname = 'gear' AND NOT attisdropped",
+  )
+  if (!gearColumn.rows.length)
+    await engine.query('ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text')
   return {
     insert: (values) =>
       engine.query(
