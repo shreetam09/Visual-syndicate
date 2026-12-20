@@ -151,10 +151,17 @@ function Footer() {
 
 function App() {
   const [{ url, visit }, setNavigation] = useState(() => ({ url: location.href, visit: 0 }))
+  function replaceDeviceUrl(href) {
+    history.replaceState(history.state, '', href)
+    setNavigation(previous => ({ ...previous, url: href }))
+  }
   useEffect(() => {
     const update = () => {
       const href = location.href
-      setNavigation(previous => ({ url: href, visit: previous.visit + 1 }))
+      setNavigation(previous => {
+        const fragmentOnly = previous.url !== href && previous.url.split('#')[0] === href.split('#')[0]
+        return { url: href, visit: fragmentOnly ? previous.visit : previous.visit + 1 }
+      })
       window.scrollTo(0, 0)
     }
     addEventListener('popstate', update)
@@ -200,8 +207,7 @@ function App() {
       }
     }
   }, [url, loaded])
-  // Devices replaces query parameters in place. A real navigation can then
-  // target the same URL we started from and must still reset the collection.
+  // In-place selections and fragment changes keep the viewer mounted.
   const pageKey = route === '/devices' ? 'devices-' + visit : url.split('#')[0]
   const motionKey = route === '/devices' ? pageKey : url
   useMagnets(motionKey)
@@ -250,6 +256,8 @@ function App() {
                     <p role="status">Loading studio…</p>
                   )}
                 </div>
+              ) : View === Devices ? (
+                <Devices replaceUrl={replaceDeviceUrl} />
               ) : View ? (
                 <View />
               ) : (

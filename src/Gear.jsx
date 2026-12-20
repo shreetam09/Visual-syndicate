@@ -9,7 +9,7 @@ export default function Gear({ pair, ...props }) {
   return pair ? <Pairing pair={pair} {...props} /> : <Collection {...props} />
 }
 
-function Collection({ items, kits, onPair }) {
+function Collection({ items, kits, onPair, onPick }) {
   const [selected, pick] = useState(() => new URLSearchParams(location.search).get('model'))
   const display = useRef(null)
   const order = ['Sony', 'Nikon', 'Canon']
@@ -58,6 +58,7 @@ function Collection({ items, kits, onPair }) {
               aria-pressed={active.id === row.id}
               onClick={(e) => {
                 pick(row.id)
+                onPick(row.id)
                 const button = e.currentTarget,
                   strip = button.parentElement
                 const stage = display.current.querySelector('.gear-stage')

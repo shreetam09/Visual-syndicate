@@ -19,7 +19,8 @@ export function readPair(query, devices) {
 export function readCategory(query, devices) {
   const category = query.get('category')
   if (!category) return 'All'
-  if (devices.some(row => row.type === category)) return category
+  // Older URLs always matched the first label regardless of case.
+  if (query.get('exactCategory') === '1' && devices.some(row => row.type === category)) return category
   return devices.find(row => row.type.toLowerCase() === category.toLowerCase())?.type || 'All'
 }
 
@@ -27,6 +28,7 @@ export function pairUrl(href, camera, lens) {
   const url = new URL(href)
   const query = url.searchParams
   query.delete('category')
+  query.delete('exactCategory')
   query.set('view', 'pairing')
   query.set('model', camera)
   query.set('lens', lens)
@@ -37,16 +39,18 @@ export function deviceUrl(href, category, devices) {
   const url = new URL(href)
   const query = url.searchParams
   const id = query.get('model')
-  const keepModel = !readPair(query, devices) && devices.some(row =>
-    row.id === id && (category === 'All' || row.type === category) && modelFor(row))
+  // The collection temporarily falls back while a filter hides this model.
+  const keepModel = !readPair(query, devices) && devices.some(row => row.id === id && modelFor(row))
   if (query.get('view') === 'pairing') query.delete('view')
   if (!keepModel) query.delete('model')
   query.delete('lens')
+  query.delete('exactCategory')
   if (category === 'All') query.delete('category')
   else {
     const lower = category.toLowerCase()
     const ambiguous = devices.some(row => row.type !== category && row.type.toLowerCase() === lower)
     query.set('category', ambiguous ? category : lower)
+    if (ambiguous) query.set('exactCategory', '1')
   }
   return url.href
 }

@@ -9,8 +9,10 @@ import { useCatalog, Eyebrow, Filters, Invite } from '../Page'
 
 const Gear = React.lazy(() => import('../Gear'))
 
-export default function Devices() {
+export default function Devices({ replaceUrl }) {
   const { devices } = useCatalog()
+  const latestDevices = useRef(devices)
+  useLayoutEffect(() => { latestDevices.current = devices }, [devices])
   // Only the most recent filter action on this visit may replace history.
   // View transition callbacks can arrive out of order, even after navigation.
   const filterAction = useRef(0)
@@ -44,8 +46,15 @@ export default function Devices() {
     const next = selectPair(pairs, camera, lens)
     if (!next) return
     const cameraId = next.camera.row.id, lensId = next.lens.row.id
-    history.replaceState(history.state, '', pairUrl(location.href, cameraId, lensId))
+    replaceUrl(pairUrl(location.href, cameraId, lensId))
     setRequest({ camera: cameraId, lens: lensId })
+  }
+  function chooseModel(id) {
+    filterAction.current++
+    if (request) return // Browsing a temporary fallback keeps the saved pair.
+    const url = new URL(location.href)
+    url.searchParams.set('model', id)
+    replaceUrl(url.href)
   }
   function openPair(row) {
     if (pairing) {
@@ -91,7 +100,7 @@ export default function Devices() {
             runTransition={changeCategory}
             onChange={value => {
               if (request || value !== filter) {
-                history.replaceState(history.state, '', deviceUrl(location.href, value, devices))
+                replaceUrl(deviceUrl(location.href, value, latestDevices.current))
               }
               setRequest(null)
               set(value)
@@ -135,7 +144,7 @@ export default function Devices() {
             }
           >
             <Gear key={filter + kit} items={items} kits={pairs}
-              pair={pair} onChoose={choosePair} onPair={openPair} />
+              pair={pair} onChoose={choosePair} onPair={openPair} onPick={chooseModel} />
           </React.Suspense>
         )}
         {!devices.length && <p>Contact us to plan your kit.</p>}

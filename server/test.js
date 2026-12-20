@@ -349,17 +349,27 @@ test('pairing links round-trip independently of Studio categories', async () => 
   assert.equal(deviceUrl(link.href, 'All', devices), 'https://studio.test/devices?ref=test#gear')
 })
 
-test('category links preserve eligible models and distinguish exact Studio labels', async () => {
+test('category links preserve published models and distinguish exact Studio labels', async () => {
   const { readCategory, deviceUrl } = await import('../src/lensCompatibility.js')
   const devices = [{ id: 'nikon-z6-ii', type: 'Camera' }, { type: 'Audio' }, { type: 'audio' }]
   const link = 'https://studio.test/devices?category=camera&model=nikon-z6-ii'
   assert.equal(readCategory(new URL(link).searchParams, devices), 'Camera')
+  assert.equal(readCategory(new URLSearchParams('category=audio'), devices), 'Audio')
   assert.equal(deviceUrl(link, 'All', devices), 'https://studio.test/devices?model=nikon-z6-ii')
   for (const type of ['Audio', 'audio']) {
     const query = new URL(deviceUrl(link, type, devices)).searchParams
     assert.equal(readCategory(query, devices), type)
-    assert.equal(query.has('model'), false)
+    assert.equal(query.get('model'), 'nikon-z6-ii')
+    assert.equal(deviceUrl('https://studio.test/devices?' + query, 'All', devices),
+      'https://studio.test/devices?model=nikon-z6-ii')
   }
+})
+
+test('category transitions drop removed models and clear exact labels in pairing mode', async () => {
+  const { deviceUrl, pairUrl } = await import('../src/lensCompatibility.js')
+  const link = 'https://studio.test/devices?category=camera&exactCategory=1&model=nikon-z6-ii'
+  assert.equal(deviceUrl(link, 'All', []), 'https://studio.test/devices')
+  assert.equal(new URL(pairUrl(link, 'body', 'lens')).searchParams.has('exactCategory'), false)
 })
 
 test('a temporary display fallback leaves the original pairing restorable', async () => {
