@@ -112,6 +112,7 @@ export function buildLens(mesh, model, design) {
   const length = design?.length ?? (nik ? 86.5 : tam ? 119.3 : 111.5),
     R = design?.radius ?? (nik ? 37.25 : tam ? 37.3 : 37.75)
   const start = -length / 2
+  mesh.rearPlane = start
   function body(from, to, r, mat, back = r) {
     cylinder(
       0,

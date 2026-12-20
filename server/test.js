@@ -293,6 +293,45 @@ test('lens inventory upgrades once, with distinct optics and preserved Studio en
   assert.equal(withStudioGear(upgraded).devices.filter(d => d.type === 'Lenses').length, 15)
 })
 
+test('3D pairing covers the published bodies and lenses with the right mounts', async () => {
+  const { models } = await import('../src/gearData.js')
+  const { pairingInventory, pairingDetails, selectPair } = await import('../src/lensCompatibility.js')
+  const kits = pairingInventory(models)
+  const adapters = new Map([
+    ['n18140', 'FTZ'], ['t2470', 'FTZ'], ['c85', 'EF–EOS R'], ['c2470', 'EF–EOS R'],
+  ])
+  assert.equal(kits.length, 11)
+  assert.equal(new Set(kits.flatMap(k => k.lenses.map(l => l.row.id))).size, 19)
+  for (const camera of kits) {
+    const brand = camera.model.brand
+    assert.equal(camera.lenses.length, { Sony: 8, Nikon: 7, Canon: 4 }[brand])
+    for (const lens of camera.lenses) {
+      assert.equal(lens.model.system, brand)
+      const fit = pairingDetails(camera.model, lens.model)
+      assert.equal(fit.mount, { Sony: 'Sony E', Nikon: 'Nikon Z', Canon: 'Canon RF' }[brand])
+      assert.equal(fit.adapter, adapters.get(lens.model.id))
+    }
+  }
+  const defaults = selectPair(kits)
+  assert.equal(defaults.camera.row.id, 'sony-a7-iv')
+  assert.equal(defaults.lens.row.id, 's2470gm')
+  assert.equal(selectPair(kits, 'canon-r8', 's35gm').lens.model.system, 'Canon')
+  assert.equal(selectPair(kits, null, 'n50').camera.model.brand, 'Nikon')
+})
+
+test('pairing honours Studio edits, removals and stale selections', async () => {
+  const { pairingInventory, selectPair } = await import('../src/lensCompatibility.js')
+  const camera = { id: 'zve10', type: 'Camera', title: 'Studio body' }
+  const lens = { id: 'custom', type: 'Lenses', title: 'Sony 35mm f/1.4 GM' }
+  assert.deepEqual(pairingInventory([camera]), [])
+  assert.deepEqual(pairingInventory([camera, { ...lens, type: 'Sound' }]), [])
+  const kits = pairingInventory([camera, lens])
+  const pair = selectPair(kits, 'removed', 'missing')
+  assert.equal(pair.camera.row, camera)
+  assert.equal(pair.lens.row, lens)
+  assert.equal(selectPair([]), null)
+})
+
 test('every built-in 3D model links to a unique manufacturer page', async () => {
   const { models } = await import('../src/gearData.js')
   assert.equal(models.length, 31)

@@ -33,6 +33,8 @@ export function buildCamera(mesh, id, body) {
     box(x, y, z + 0.26, r * 0.29, r * 1.58, 0.22, seam, 0, 0, 0, 0.3)
   }
   function lensMount(x, y, z, r) {
+    // Use the front face of this exact mount as the lens seating plane.
+    mesh.mount = { x, y, z: z + 3.8 }
     cylinder(x, y, z, r + 1.35, 4.5, charcoal)
     cylinder(x, y, z + 2.55, r + 0.7, 0.95, steel)
     edge(x, y, z + 3.1, r, 0.64, silver)

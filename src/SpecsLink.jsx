@@ -2,7 +2,7 @@ import React from 'react'
 import { ExternalLink } from 'lucide-react'
 import { profileUrl } from './catalog.js'
 
-export default function SpecsLink({ device, model }) {
+export default function SpecsLink({ device, model, children }) {
   const custom = profileUrl('portfolio', device.specUrl)
   const href = custom || model?.source
   if (!href) return null
@@ -20,7 +20,7 @@ export default function SpecsLink({ device, model }) {
       rel="noopener noreferrer"
       hrefLang={japanese ? 'ja' : undefined}
     >
-      {label}{japanese ? ' (Japanese)' : ''}
+      {children || label}{japanese ? ' (Japanese)' : ''}
       <ExternalLink size={15} aria-hidden="true" />
     </a>
   )

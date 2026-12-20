@@ -1,7 +1,7 @@
 // A small software rasterizer for Three.js meshes. It uses the same geometry on
 // phones, desktop browsers and machines where WebGL is disabled.
 import { Matrix4, Euler } from 'three'
-export function createView(canvas, objects) {
+export function createView(canvas, objects, { fit = false } = {}) {
   const ctx = canvas.getContext('2d', { alpha: true })
   let width, height, bitmap, depth
   const matrix = new Matrix4(),
@@ -35,17 +35,20 @@ export function createView(canvas, objects) {
     matrix.makeRotationFromEuler(euler.set(pitch, yaw, 0, 'XYZ'))
     let m = matrix.elements
     let previousPose
-    for (const { p, n, uv, index, paint, slide, pose, out } of meshes) {
+    for (const mesh of meshes) {
+      const { p, n, paint, slide, pose, out } = mesh
       // Contiguous pieces of a moving assembly share one rigid transform.
       if (pose !== previousPose) {
         m = pose ? composed.multiplyMatrices(matrix, pose(spread)).elements : matrix.elements
         previousPose = pose
       }
-      const [r, g, b, gloss = 1, grain = 0, map] = paint
+      const [r, g, b, gloss = 1] = paint
       const offset = slide * spread
       // A softbox reflection shifts across the coating as the optic turns.
-      const glintX = .38 + .21 * m[8]
-      const glintY = .68 + .25 * m[9]
+      if (paint.reflective) {
+        mesh.glintX = .38 + .21 * m[8]
+        mesh.glintY = .68 + .25 * m[9]
+      }
       for (let a = 0, k = 0; a < p.length; a += 3, k += 6) {
         const x = p[a],
           y = p[a + 1],
@@ -75,6 +78,10 @@ export function createView(canvas, objects) {
         out[k + 4] = g * light + shine * 1.02 + edge * 0.79
         out[k + 5] = b * light + shine * 1.08 + edge * 0.46
       }
+    }
+    if (fit) frameAssembly(meshes, w, h, unit)
+    for (const { out, index, paint, uv, glintX, glintY } of meshes) {
+      const [, , , , grain = 0, map] = paint
       for (let j = 0; j < index.length; j += 3) {
         const a = index[j] * 6,
           b0 = index[j + 1] * 6,
@@ -160,5 +167,28 @@ export function createView(canvas, objects) {
       }
     }
     ctx.putImageData(bitmap, 0, 0)
+  }
+}
+
+// Fit the projected silhouette, including long zooms, handles and the extra
+// travel of a detached lens. Depth and lighting stay in camera space.
+function frameAssembly(meshes, width, height, zoom) {
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+  for (const { out } of meshes) {
+    for (let i = 0; i < out.length; i += 6) {
+      left = Math.min(left, out[i])
+      right = Math.max(right, out[i])
+      top = Math.min(top, out[i + 1])
+      bottom = Math.max(bottom, out[i + 1])
+    }
+  }
+  const scale = zoom * Math.min(width * .84 / (right - left), height * .85 / (bottom - top))
+  const x = (width - (left + right) * scale) / 2
+  const y = (height - (top + bottom) * scale) / 2
+  for (const { out } of meshes) {
+    for (let i = 0; i < out.length; i += 6) {
+      out[i] = x + out[i] * scale
+      out[i + 1] = y + out[i + 1] * scale
+    }
   }
 }

@@ -26,7 +26,8 @@ Start with the feature in the table. All paths are relative to `src/`.
 | Homepage, showreel and projects gallery | `pages/Portfolio.jsx` |
 | Devices, team, pricing and contact | `pages/Devices.jsx`, `pages/Team.jsx`, `pages/Pricing.jsx`, `pages/Contact.jsx` |
 | Homepage process | `ProductionLine.jsx` controls playback and `ProductionScene.jsx` draws the SVG |
-| 3D controls and rendering | `Gear.jsx`, `gearMeshes.js` and `turntable.js` |
+| 3D collection, controls and rendering | `Gear.jsx`, `GearStage.jsx`, `gearMeshes.js` and `turntable.js` |
+| Lens pairing, mount rules and assembly | `Pairing.jsx`, `lensCompatibility.js`, `meshes/assembly.js` and `pairing.css` |
 | Model shapes and materials | `meshes/cameras.js`, `meshes/lenses.js`, `meshes/microphone.js` and shared `meshes/primitives.js` |
 | Equipment descriptions and specifications | `gearData.js` and `lenses.js` |
 | Studio access, inbox and collections | `Admin.jsx` |
@@ -81,4 +82,8 @@ The first run uses seed data from src/catalog.js. After the first edit the datab
 
 `src/motion.jsx` and `src/cinematic.jsx` use Anime.js for page transitions and interactive effects. The supplied transition reference inspired the page shutter, waveform and layered lens. The source video and its audio are not distributed.
 
-On the Devices page, `src/Gear.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
+On the Devices page, `src/GearStage.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
+
+Open `/devices?category=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay.
+
+Pairings illustrate physical fit. Check sensor coverage, recording modes and firmware separately. The Nikon F and Canon EF lenses in the catalogue require adapters. See [Nikon FTZ](https://www.nikonusa.com/p/ftz-ii-mount-adapter/4306/overview), [Tamron A032 firmware](https://www.tamron.com/global/consumer/support/download/firmware/a032/nikon_f/) and [Canon EF–EOS R](https://www.usa.canon.com/shop/lenses/lens-accessories/p/mount-adapter-ef-eos-r).
