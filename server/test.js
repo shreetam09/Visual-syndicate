@@ -293,6 +293,121 @@ test('lens inventory upgrades once, with distinct optics and preserved Studio en
   assert.equal(withStudioGear(upgraded).devices.filter(d => d.type === 'Lenses').length, 15)
 })
 
+test('3D pairing covers the published bodies and lenses with the right mounts', async () => {
+  const { models } = await import('../src/gearData.js')
+  const { pairingInventory, pairingDetails, selectPair } = await import('../src/lensCompatibility.js')
+  const kits = pairingInventory(models)
+  const adapters = new Map([
+    ['n18140', 'FTZ'], ['t2470', 'FTZ'], ['c85', 'EF–EOS R'], ['c2470', 'EF–EOS R'],
+  ])
+  assert.equal(kits.length, 11)
+  assert.equal(new Set(kits.flatMap(k => k.lenses.map(l => l.row.id))).size, 19)
+  for (const camera of kits) {
+    const brand = camera.model.brand
+    assert.equal(camera.lenses.length, { Sony: 8, Nikon: 7, Canon: 4 }[brand])
+    for (const lens of camera.lenses) {
+      assert.equal(lens.model.system, brand)
+      const fit = pairingDetails(camera.model, lens.model)
+      assert.equal(fit.mount, { Sony: 'Sony E', Nikon: 'Nikon Z', Canon: 'Canon RF' }[brand])
+      assert.equal(fit.adapter, adapters.get(lens.model.id))
+    }
+  }
+  const defaults = selectPair(kits)
+  assert.equal(defaults.camera.row.id, 'sony-a7-iv')
+  assert.equal(defaults.lens.row.id, 's2470gm')
+  assert.equal(selectPair(kits, 'canon-r8', 's35gm').lens.model.system, 'Canon')
+  assert.equal(selectPair(kits, null, 'n50').camera.model.brand, 'Nikon')
+})
+
+test('pairing honours Studio edits, removals and stale selections', async () => {
+  const { pairingInventory, selectPair } = await import('../src/lensCompatibility.js')
+  const camera = { id: 'zve10', type: 'Camera', title: 'Studio body' }
+  const lens = { id: 'custom', type: 'Lenses', title: 'Sony 35mm f/1.4 GM' }
+  assert.deepEqual(pairingInventory([camera]), [])
+  assert.deepEqual(pairingInventory([camera, { ...lens, type: 'Sound' }]), [])
+  const kits = pairingInventory([camera, lens])
+  const pair = selectPair(kits, 'removed', 'missing')
+  assert.equal(pair.camera.row, camera)
+  assert.equal(pair.lens.row, lens)
+  assert.equal(selectPair([]), null)
+})
+
+test('pairing links round-trip independently of Studio categories', async () => {
+  const { readPair, deviceUrl, pairUrl } = await import('../src/lensCompatibility.js')
+  const devices = [{ type: 'Pairing' }]
+  const legacy = new URL('https://studio.test/devices?category=pairing&ref=test#gear')
+  assert.equal(readPair(legacy.searchParams), null)
+  legacy.searchParams.set('model', 'body')
+  assert.equal(readPair(legacy.searchParams), null)
+  legacy.searchParams.set('lens', 'zoom')
+  assert.deepEqual(readPair(legacy.searchParams), { camera: 'body', lens: 'zoom' })
+
+  const link = new URL(pairUrl(legacy.href, 'body 1', 'lens+2'))
+  assert.equal(link.searchParams.get('view'), 'pairing')
+  assert.equal(link.searchParams.has('category'), false)
+  assert.deepEqual(readPair(link.searchParams), { camera: 'body 1', lens: 'lens+2' })
+  const category = new URL(deviceUrl(link.href, 'Pairing', devices))
+  assert.equal(readPair(category.searchParams), null)
+  assert.equal(category.searchParams.get('category'), 'Pairing')
+  assert.equal(category.searchParams.get('exactCategory'), '1')
+  assert.equal(deviceUrl(link.href, 'All', devices), 'https://studio.test/devices?ref=test#gear')
+})
+
+test('category links preserve published models and distinguish exact Studio labels', async () => {
+  const { readCategory, deviceUrl } = await import('../src/lensCompatibility.js')
+  const devices = [{ id: 'nikon-z6-ii', type: 'Camera' }, { type: 'Audio' }, { type: 'audio' }]
+  const link = 'https://studio.test/devices?category=camera&model=nikon-z6-ii'
+  assert.equal(readCategory(new URL(link).searchParams, devices), 'Camera')
+  assert.equal(readCategory(new URLSearchParams('category=audio'), devices), 'Audio')
+  assert.equal(deviceUrl(link, 'All', devices), 'https://studio.test/devices?model=nikon-z6-ii')
+  for (const type of ['Audio', 'audio']) {
+    const query = new URL(deviceUrl(link, type, devices)).searchParams
+    assert.equal(readCategory(query, devices), type)
+    assert.equal(query.get('model'), 'nikon-z6-ii')
+    assert.equal(deviceUrl('https://studio.test/devices?' + query, 'All', devices),
+      'https://studio.test/devices?model=nikon-z6-ii')
+  }
+})
+
+test('saved category links survive a later Studio label that differs only in case', async () => {
+  const { readCategory, deviceUrl } = await import('../src/lensCompatibility.js')
+  for (const [selected, added] of [['Camera', 'camera'], ['audio', 'Audio']]) {
+    const devices = [{ type: 'Other' }, { type: selected }]
+    const saved = new URL(deviceUrl('https://studio.test/devices', selected, devices))
+    devices[0].type = added
+    assert.equal(readCategory(saved.searchParams, devices), selected)
+    const legacy = new URLSearchParams({ category: selected.toLowerCase() })
+    assert.equal(readCategory(legacy, devices), added)
+  }
+})
+
+test('category transitions drop removed models and clear exact labels in pairing mode', async () => {
+  const { deviceUrl, pairUrl } = await import('../src/lensCompatibility.js')
+  const link = 'https://studio.test/devices?category=camera&exactCategory=1&model=nikon-z6-ii'
+  assert.equal(deviceUrl(link, 'All', []), 'https://studio.test/devices')
+  assert.equal(new URL(pairUrl(link, 'body', 'lens')).searchParams.has('exactCategory'), false)
+})
+
+test('an unrecognized Studio title keeps its standalone selection while the row exists', async () => {
+  const { deviceUrl } = await import('../src/lensCompatibility.js')
+  const devices = [{ id: 'custom', type: 'Camera', title: 'Under revision' }]
+  const link = 'https://studio.test/devices?category=camera&model=custom'
+  assert.equal(deviceUrl(link, 'All', devices), 'https://studio.test/devices?model=custom')
+})
+
+test('a temporary display fallback leaves the original pairing restorable', async () => {
+  const { models } = await import('../src/gearData.js')
+  const { pairingInventory, readPair, selectPair } = await import('../src/lensCompatibility.js')
+  const link = new URLSearchParams('view=pairing&model=sony-a7-iv&lens=s70200gm')
+  const requested = readPair(link)
+  const display = rows => selectPair(pairingInventory(rows), requested.camera, requested.lens)
+  assert.equal(display([]), null)
+  assert.notEqual(display(models.filter(m => m.id !== 'sony-a7-iv')).camera.row.id, requested.camera)
+  assert.notEqual(display(models.filter(m => m.id !== 's70200gm')).lens.row.id, requested.lens)
+  assert.equal(display(models).camera.row.id, 'sony-a7-iv')
+  assert.equal(display(models).lens.row.id, 's70200gm')
+})
+
 test('every built-in 3D model links to a unique manufacturer page', async () => {
   const { models } = await import('../src/gearData.js')
   assert.equal(models.length, 31)

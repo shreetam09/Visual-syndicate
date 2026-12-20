@@ -150,10 +150,18 @@ function Footer() {
 }
 
 function App() {
-  const [url, setUrl] = useState(location.href)
+  const [{ url, visit }, setNavigation] = useState(() => ({ url: location.href, visit: 0 }))
+  function replaceDeviceUrl(href) {
+    history.replaceState(history.state, '', href)
+    setNavigation(previous => ({ ...previous, url: href }))
+  }
   useEffect(() => {
     const update = () => {
-      setUrl(location.href)
+      const href = location.href
+      setNavigation(previous => {
+        const fragmentOnly = previous.url !== href && previous.url.split('#')[0] === href.split('#')[0]
+        return { url: href, visit: fragmentOnly ? previous.visit : previous.visit + 1 }
+      })
       window.scrollTo(0, 0)
     }
     addEventListener('popstate', update)
@@ -199,8 +207,11 @@ function App() {
       }
     }
   }, [url, loaded])
-  useMagnets(url)
-  useMotion(url + (catalog?.version || ''))
+  // In-place selections and fragment changes keep the viewer mounted.
+  const pageKey = route === '/devices' ? 'devices-' + visit : url.split('#')[0]
+  const motionKey = route === '/devices' ? pageKey : url
+  useMagnets(motionKey)
+  useMotion(motionKey + (catalog?.version || ''))
   const View = {
     '/': Home,
     '/projects': Projects,
@@ -228,7 +239,7 @@ function App() {
         ) : (
           <>
             <Header route={route} loaded={loaded} />
-            <main key={url.split('#')[0]}>
+            <main key={pageKey}>
               {!catalog ? (
                 <div className="wrap page">
                   {offline ? (
@@ -245,6 +256,8 @@ function App() {
                     <p role="status">Loading studio…</p>
                   )}
                 </div>
+              ) : View === Devices ? (
+                <Devices replaceUrl={replaceDeviceUrl} />
               ) : View ? (
                 <View />
               ) : (

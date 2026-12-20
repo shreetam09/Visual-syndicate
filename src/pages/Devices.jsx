@@ -1,18 +1,71 @@
-import React, { useState } from 'react'
-import { Camera, Aperture, Mic, Sun, Video } from 'lucide-react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
+import { Camera, Aperture, Mic, Sun, Video, Link2 } from 'lucide-react'
+import { deviceUrl, pairingInventory, pairUrl, readCategory, readPair, selectPair } from '../lensCompatibility'
+import { transition } from '../motion'
+import '../pairing.css'
 import SpecsLink from '../SpecsLink'
 import { modelFor } from '../gearData'
 import { useCatalog, Eyebrow, Filters, Invite } from '../Page'
 
 const Gear = React.lazy(() => import('../Gear'))
 
-export default function Devices() {
+export default function Devices({ replaceUrl }) {
   const { devices } = useCatalog()
-  const [selection, set] = useState(() => {
-    const category = new URLSearchParams(location.search).get('category')
-    return devices.find(row => row.type.toLowerCase() === category)?.type || 'All'
-  })
-  const filter = devices.some(row => row.type === selection) ? selection : 'All'
+  const latestDevices = useRef(devices)
+  useLayoutEffect(() => { latestDevices.current = devices }, [devices])
+  // Only the most recent filter action on this visit may replace history.
+  // View transition callbacks can arrive out of order, even after navigation.
+  const filterAction = useRef(0)
+  useLayoutEffect(() => {
+    const invalidate = () => { filterAction.current++ }
+    window.addEventListener('popstate', invalidate)
+    return () => {
+      invalidate()
+      window.removeEventListener('popstate', invalidate)
+    }
+  }, [])
+  function changeCategory(update) {
+    const action = ++filterAction.current
+    transition(() => {
+      if (action === filterAction.current) update()
+    })
+  }
+  const pairs = pairingInventory(devices)
+  const [request, setRequest] = useState(() => readPair(new URLSearchParams(location.search)))
+  const pair = request && selectPair(pairs, request.camera, request.lens)
+  const pairing = !!pair
+  const fallback = pair && (
+    (request.camera && request.camera !== pair.camera.row.id) ||
+    (request.lens && request.lens !== pair.lens.row.id)
+  )
+
+  // Only an explicit choice changes the saved request. A catalogue refresh
+  // may change what we can display, never the visitor's shareable link.
+  function choosePair({ camera, lens }) {
+    filterAction.current++
+    const next = selectPair(pairs, camera, lens)
+    if (!next) return
+    const cameraId = next.camera.row.id, lensId = next.lens.row.id
+    replaceUrl(pairUrl(location.href, cameraId, lensId))
+    setRequest({ camera: cameraId, lens: lensId })
+  }
+  function chooseModel(id) {
+    filterAction.current++
+    if (request) return // Browsing a temporary fallback keeps the saved pair.
+    const url = new URL(location.href)
+    url.searchParams.set('model', id)
+    replaceUrl(deviceUrl(url.href, filter, devices))
+  }
+  function openPair(row) {
+    if (pairing) {
+      filterAction.current++
+      return
+    }
+    choosePair(row?.type === 'Lenses' ? { lens: row.id } : { camera: row?.id })
+    if (row) document.querySelector('.gear-head')?.scrollIntoView({ block: 'start' })
+  }
+  const [selection, set] = useState(() => readCategory(new URLSearchParams(location.search), devices))
+  const filter = pairing ? null : devices.some(row => row.type === selection) ? selection : 'All'
   const [selectedKit, setKit] = useState('All')
   const kits = ['Sony', 'Nikon', 'Canon'].filter(system =>
     devices.some(row => row.type === 'Lenses' && modelFor(row)?.system === system),
@@ -25,7 +78,7 @@ export default function Devices() {
     Lighting: Sun,
     Sound: Mic,
   }
-  const filtered = devices.filter(row => {
+  const filtered = pairing ? [] : devices.filter(row => {
     if (filter === 'All') return true
     if (row.type !== filter) return false
     return filter !== 'Lenses' || kit === 'All' || modelFor(row)?.system === kit
@@ -44,20 +97,45 @@ export default function Devices() {
           </div>
           <Filters
             value={filter}
+            runTransition={changeCategory}
             onChange={value => {
+              if (request || value !== filter) {
+                replaceUrl(deviceUrl(location.href, value, latestDevices.current))
+              }
+              setRequest(null)
               set(value)
               setKit('All')
             }}
             items={devices.map((d) => d.type)}
-          />
+          >
+            {pairs.length > 0 && (
+              <button className="pair-launch" aria-pressed={pairing}
+                onClick={() => openPair()}>
+                <Link2 size={17} /> Pair lenses
+              </button>
+            )}
+          </Filters>
         </div>
+        {request && !pair && (
+          <p className="pair-notice" role="status">
+            No pair is available right now. Showing the equipment collection.
+          </p>
+        )}
+        {fallback && (
+          <div className="pair-notice">
+            <p role="status">Your requested pair is unavailable. Showing an alternative.</p>
+            <button onClick={() => choosePair({ camera: pair.camera.row.id, lens: pair.lens.row.id })}>
+              Use this pair
+            </button>
+          </div>
+        )}
         {filter === 'Lenses' && kits.length > 0 && (
           <div className="lens-kits" role="group" aria-label="Filter lenses by camera kit">
             <span>Camera kit</span>
             <Filters value={kit} onChange={setKit} items={kits} />
           </div>
         )}
-        {items.length > 0 && (
+        {(pairing || items.length > 0) && (
           <React.Suspense
             fallback={
               <p className="load-gear" role="status">
@@ -65,7 +143,8 @@ export default function Devices() {
               </p>
             }
           >
-            <Gear key={filter + kit} items={items} />
+            <Gear key={filter + kit} items={items} kits={pairs}
+              pair={pair} onChoose={choosePair} onPair={openPair} onPick={chooseModel} />
           </React.Suspense>
         )}
         {!devices.length && <p>Contact us to plan your kit.</p>}

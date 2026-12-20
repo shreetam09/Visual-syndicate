@@ -26,7 +26,8 @@ Start with the feature in the table. All paths are relative to `src/`.
 | Homepage, showreel and projects gallery | `pages/Portfolio.jsx` |
 | Devices, team, pricing and contact | `pages/Devices.jsx`, `pages/Team.jsx`, `pages/Pricing.jsx`, `pages/Contact.jsx` |
 | Homepage process | `ProductionLine.jsx` controls playback and `ProductionScene.jsx` draws the SVG |
-| 3D controls and rendering | `Gear.jsx`, `gearMeshes.js` and `turntable.js` |
+| 3D collection, controls and rendering | `Gear.jsx`, `GearStage.jsx`, `gearMeshes.js` and `turntable.js` |
+| Lens pairing, mount rules and assembly | `Pairing.jsx`, `lensCompatibility.js`, `meshes/assembly.js` and `pairing.css` |
 | Model shapes and materials | `meshes/cameras.js`, `meshes/lenses.js`, `meshes/microphone.js` and shared `meshes/primitives.js` |
 | Equipment descriptions and specifications | `gearData.js` and `lenses.js` |
 | Studio access, inbox and collections | `Admin.jsx` |
@@ -81,4 +82,14 @@ The first run uses seed data from src/catalog.js. After the first edit the datab
 
 `src/motion.jsx` and `src/cinematic.jsx` use Anime.js for page transitions and interactive effects. The supplied transition reference inspired the page shutter, waveform and layered lens. The source video and its audio are not distributed.
 
-On the Devices page, `src/Gear.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
+On the Devices page, `src/GearStage.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
+
+Open `/devices?view=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay.
+
+New category links preserve the Studio label's capitalization, as in `/devices?category=Pairing&exactCategory=1`. Older category links without `exactCategory=1` still use the first case-insensitive match.
+
+Older preview URLs with `category=pairing` and a nonempty `lens` still open the pair viewer. Without a lens, the category link behaves like any other collection filter, even when Studio renames or removes that category.
+
+If a selected model leaves the catalogue, the viewer keeps the original link and shows an available alternative when possible. Choose **Use this pair** to save the alternative in the URL.
+
+Pairings illustrate physical fit. Check sensor coverage, recording modes and firmware separately. The Nikon F and Canon EF lenses in the catalogue require adapters. See [Nikon FTZ](https://www.nikonusa.com/p/ftz-ii-mount-adapter/4306/overview), [Tamron A032 firmware](https://www.tamron.com/global/consumer/support/download/firmware/a032/nikon_f/) and [Canon EF–EOS R](https://www.usa.canon.com/shop/lenses/lens-accessories/p/mount-adapter-ef-eos-r).

@@ -62,14 +62,15 @@ export function Page({ label, first, last, children, description }) {
   )
 }
 
-export function Filters({ value, onChange, items }) {
+export function Filters({ value, onChange, items, children, runTransition = transition }) {
   return (
     <div className="filters">
+      {children}
       {['All', ...new Set(items)].map((s) => (
         <button
           key={s}
           aria-pressed={value === s}
-          onClick={() => transition(() => onChange(s))}
+          onClick={() => runTransition(() => onChange(s))}
         >
           {s}
         </button>
