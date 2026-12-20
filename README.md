@@ -84,6 +84,6 @@ The first run uses seed data from src/catalog.js. After the first edit the datab
 
 On the Devices page, `src/GearStage.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
 
-Open `/devices?category=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay.
+Open `/devices?view=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay. A Studio category named Pairing keeps its own `/devices?category=pairing` link.
 
 Pairings illustrate physical fit. Check sensor coverage, recording modes and firmware separately. The Nikon F and Canon EF lenses in the catalogue require adapters. See [Nikon FTZ](https://www.nikonusa.com/p/ftz-ii-mount-adapter/4306/overview), [Tamron A032 firmware](https://www.tamron.com/global/consumer/support/download/firmware/a032/nikon_f/) and [Canon EF–EOS R](https://www.usa.canon.com/shop/lenses/lens-accessories/p/mount-adapter-ef-eos-r).

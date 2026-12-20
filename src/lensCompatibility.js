@@ -7,6 +7,33 @@ const adapterFor = {
 }
 const defaults = { Sony: 's2470gm', Nikon: 'n2470f28', Canon: 'c50' }
 
+// Older preview links used category=pairing. A published category with that
+// name takes precedence, so Studio can still use any existing category URL.
+export function readPair(query, devices) {
+  const legacy = query.get('category') === 'pairing' &&
+    !devices.some(row => row.type.toLowerCase() === 'pairing')
+  if (query.get('view') !== 'pairing' && !legacy) return null
+  return { camera: query.get('model'), lens: query.get('lens') }
+}
+
+export function deviceUrl(href, category, camera, lens) {
+  const url = new URL(href)
+  const query = url.searchParams
+  if (camera && lens) {
+    query.delete('category')
+    query.set('view', 'pairing')
+    query.set('model', camera)
+    query.set('lens', lens)
+  } else {
+    query.delete('view')
+    query.delete('model')
+    query.delete('lens')
+    if (category === 'All') query.delete('category')
+    else query.set('category', category.toLowerCase())
+  }
+  return url.href
+}
+
 export function pairingDetails(camera, lens) {
   if (camera?.type !== 'Camera' || lens?.type !== 'Lenses' ||
       camera.brand !== lens.system || !mounts[camera.brand]) return null

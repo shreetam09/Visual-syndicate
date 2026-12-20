@@ -70,7 +70,7 @@ export function Thumb({ model }) {
   }, [model, url])
   return <span ref={container} className="gear-thumb">{url && <img src={url} alt="" />}</span>
 }
-export function Stage({ model, pair }) {
+export function Stage({ model, title, pair }) {
   const hasKit = model.id === 'dji-mic-mini-2'
   const [view, setView] = useState('Kit')
   const micOnly = view === 'Mic'
@@ -330,7 +330,7 @@ export function Stage({ model, pair }) {
       <canvas
         tabIndex={0}
         aria-label={
-          [model.title, subject, '3D illustration. Drag or use arrow keys to rotate. Home resets.']
+          [title, subject, '3D illustration. Drag or use arrow keys to rotate. Home resets.']
             .filter(Boolean).join(' ')
         }
         ref={canvas}

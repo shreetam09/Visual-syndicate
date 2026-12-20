@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Camera, Aperture, Mic, Sun, Video, Link2 } from 'lucide-react'
-import { pairingInventory } from '../lensCompatibility'
+import { deviceUrl, pairingInventory, readPair, selectPair } from '../lensCompatibility'
 import '../pairing.css'
 import SpecsLink from '../SpecsLink'
 import { modelFor } from '../gearData'
@@ -11,21 +11,29 @@ const Gear = React.lazy(() => import('../Gear'))
 export default function Devices() {
   const { devices } = useCatalog()
   const pairs = pairingInventory(devices)
-  const [start, setStart] = useState(() => {
-    const query = new URLSearchParams(location.search)
-    return query.get('category') === 'pairing'
-      ? { camera: query.get('model'), lens: query.get('lens') } : null
-  })
-  const pairing = !!start && pairs.length > 0
+  const [request, setRequest] = useState(() => readPair(new URLSearchParams(location.search), devices))
+  const pair = request && selectPair(pairs, request.camera, request.lens)
+  const pairing = !!pair
+  const cameraId = pair?.camera.row.id, lensId = pair?.lens.row.id
   function openPair(row) {
-    setStart(row?.type === 'Lenses' ? { lens: row.id } : { camera: row?.id })
+    if (pairing) return
+    setRequest(row?.type === 'Lenses' ? { lens: row.id } : { camera: row?.id })
     if (row) document.querySelector('.gear-head')?.scrollIntoView({ block: 'start' })
   }
   const [selection, set] = useState(() => {
     const category = new URLSearchParams(location.search).get('category')
     return devices.find(row => row.type.toLowerCase() === category)?.type || 'All'
   })
-  const filter = pairing ? 'Pairing' : devices.some(row => row.type === selection) ? selection : 'All'
+  const filter = pairing ? null : devices.some(row => row.type === selection) ? selection : 'All'
+  useEffect(() => {
+    if (!request) return
+    const href = deviceUrl(location.href, filter, cameraId, lensId)
+    if (href !== location.href) history.replaceState(history.state, '', href)
+    // Keep the last resolved pair through temporary gaps in the catalogue.
+    if (cameraId && (cameraId !== request.camera || lensId !== request.lens)) {
+      setRequest({ camera: cameraId, lens: lensId })
+    }
+  }, [request, filter, cameraId, lensId])
   const [selectedKit, setKit] = useState('All')
   const kits = ['Sony', 'Nikon', 'Canon'].filter(system =>
     devices.some(row => row.type === 'Lenses' && modelFor(row)?.system === system),
@@ -58,15 +66,8 @@ export default function Devices() {
           <Filters
             value={filter}
             onChange={value => {
-              if (pairing) {
-                const url = new URL(location.href)
-                url.searchParams.delete('lens')
-                url.searchParams.delete('model')
-                if (value === 'All') url.searchParams.delete('category')
-                else url.searchParams.set('category', value.toLowerCase())
-                history.replaceState(history.state, '', url)
-              }
-              setStart(null)
+              history.replaceState(history.state, '', deviceUrl(location.href, value))
+              setRequest(null)
               set(value)
               setKit('All')
             }}
@@ -95,7 +96,7 @@ export default function Devices() {
             }
           >
             <Gear key={filter + kit} items={items} kits={pairs}
-              pairing={pairing} start={start} onPair={openPair} />
+              pair={pair} onChoose={setRequest} onPair={openPair} />
           </React.Suspense>
         )}
         {!devices.length && <p>Contact us to plan your kit.</p>}

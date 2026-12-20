@@ -7,10 +7,10 @@ export default function SpecsLink({ device, model, children }) {
   const href = custom || model?.source
   if (!href) return null
   const label = custom
-    ? 'Specifications · ' + new URL(custom).host
+    ? (children || 'Specifications') + ' · ' + new URL(custom).host
     : model?.id === 'canon-r6-v'
       ? 'Canon EOS R6 V specifications'
-      : 'Manufacturer specifications'
+      : children || 'Manufacturer specifications'
   const japanese = href.startsWith('https://www.sony.jp/')
   return (
     <a
@@ -20,7 +20,7 @@ export default function SpecsLink({ device, model, children }) {
       rel="noopener noreferrer"
       hrefLang={japanese ? 'ja' : undefined}
     >
-      {children || label}{japanese ? ' (Japanese)' : ''}
+      {label}{japanese ? ' (Japanese)' : ''}
       <ExternalLink size={15} aria-hidden="true" />
     </a>
   )

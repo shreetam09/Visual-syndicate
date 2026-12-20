@@ -150,10 +150,11 @@ function Footer() {
 }
 
 function App() {
-  const [url, setUrl] = useState(location.href)
+  const [{ url, visit }, setNavigation] = useState(() => ({ url: location.href, visit: 0 }))
   useEffect(() => {
     const update = () => {
-      setUrl(location.href)
+      const href = location.href
+      setNavigation(previous => ({ url: href, visit: previous.visit + 1 }))
       window.scrollTo(0, 0)
     }
     addEventListener('popstate', update)
@@ -199,8 +200,12 @@ function App() {
       }
     }
   }, [url, loaded])
-  useMagnets(url)
-  useMotion(url + (catalog?.version || ''))
+  // Devices replaces query parameters in place. A real navigation can then
+  // target the same URL we started from and must still reset the collection.
+  const pageKey = route === '/devices' ? 'devices-' + visit : url.split('#')[0]
+  const motionKey = route === '/devices' ? pageKey : url
+  useMagnets(motionKey)
+  useMotion(motionKey + (catalog?.version || ''))
   const View = {
     '/': Home,
     '/projects': Projects,
@@ -228,7 +233,7 @@ function App() {
         ) : (
           <>
             <Header route={route} loaded={loaded} />
-            <main key={url.split('#')[0]}>
+            <main key={pageKey}>
               {!catalog ? (
                 <div className="wrap page">
                   {offline ? (

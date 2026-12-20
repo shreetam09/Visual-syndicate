@@ -5,8 +5,8 @@ import { modelFor } from './gearData'
 import { Stage, Thumb } from './GearStage'
 import Pairing from './Pairing'
 
-export default function Gear({ pairing, ...props }) {
-  return pairing ? <Pairing {...props} /> : <Collection {...props} />
+export default function Gear({ pair, ...props }) {
+  return pair ? <Pairing pair={pair} {...props} /> : <Collection {...props} />
 }
 
 function Collection({ items, kits, onPair }) {
@@ -27,7 +27,7 @@ function Collection({ items, kits, onPair }) {
   return (
     <section ref={display} className="gear-display" aria-label="Interactive equipment collection">
       <div className="gear-panels">
-        <Stage key={model.id} model={model} />
+        <Stage key={model.id} model={model} title={active.title} />
         <div className="gear-info" key={'info-' + active.id} aria-live="polite">
           <div className="gear-category">{model.family}</div>
           <h2>{active.title}</h2>
@@ -81,11 +81,11 @@ function Collection({ items, kits, onPair }) {
                   <img src={row.image} alt="" />
                 </span>
               ) : (
-                <Thumb model={m} />
+                <Thumb key={m.id} model={m} />
               )}
               <span>
                 <small>{m.brand}</small>
-                <b>{m.label}</b>
+                <b>{row.title === m.title ? m.label : row.title}</b>
               </span>
             </button>
           )

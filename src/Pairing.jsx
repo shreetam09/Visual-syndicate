@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useRef } from 'react'
 import { ChevronDown, CircleCheck, CirclePlus } from 'lucide-react'
-import { pairingDetails, selectPair } from './lensCompatibility'
+import { pairingDetails } from './lensCompatibility'
 import { Stage, Thumb } from './GearStage'
 import SpecsLink from './SpecsLink'
 
@@ -28,23 +28,12 @@ function Choice({ name, value, choices, camera, onChoose }) {
   )
 }
 
-export default function Pairing({ kits, start }) {
-  const [selection, setSelection] = useState(start)
+export default function Pairing({ kits, pair, onChoose }) {
   const display = useRef(null)
-  const pair = selectPair(kits, selection.camera, selection.lens)
   const { camera, lens, mount, adapter, note } = pair
 
-  useEffect(() => {
-    const url = new URL(location.href)
-    url.searchParams.set('category', 'pairing')
-    url.searchParams.set('model', camera.row.id)
-    url.searchParams.set('lens', lens.row.id)
-    history.replaceState(history.state, '', url)
-  }, [camera.row.id, lens.row.id])
-
   function choose(cameraId, lensId) {
-    const next = selectPair(kits, cameraId, lensId)
-    setSelection({ camera: next.camera.row.id, lens: next.lens.row.id })
+    onChoose({ camera: cameraId, lens: lensId })
     const stage = display.current.querySelector('.gear-stage')
     if (stage.getBoundingClientRect().top < 65) {
       stage.scrollIntoView({ block: 'start', behavior: 'instant' })
@@ -54,8 +43,8 @@ export default function Pairing({ kits, start }) {
   return (
     <section ref={display} className="pairing" aria-label="Camera and lens pairing">
       <div className="gear-panels">
-        <Stage key={JSON.stringify([camera.row.id, lens.row.id])}
-          model={camera.model} pair={pair} />
+        <Stage key={JSON.stringify([camera.row.id, camera.model.id, lens.row.id, lens.model.id])}
+          model={camera.model} title={camera.row.title} pair={pair} />
         <div className="pair-panel">
           <h2>Lens <em>pairing</em></h2>
           <div className="pair-selectors">
@@ -85,10 +74,12 @@ export default function Pairing({ kits, start }) {
             <button key={row.id} aria-label={row.title}
               aria-pressed={lens.row.id === row.id}
               onClick={() => choose(camera.row.id, row.id)}>
-              <Thumb model={model} />
+              <Thumb key={model.id} model={model} />
               <span>
                 <small>{model.brand}</small>
-                <b>{model.label}{model.optic?.series ? ' ' + model.optic.series : ''}</b>
+                <b>{row.title === model.title
+                  ? [model.label, model.optic?.series].filter(Boolean).join(' ')
+                  : row.title}</b>
               </span>
             </button>
           ))}
