@@ -87,6 +87,10 @@
 .gear-stage canvas:active {
   cursor: grabbing;
 }
+.equipment-stage canvas {
+  top: 22px;
+  height: calc(100% - 72px);
+}
 .gear-stage canvas:focus-visible {
   outline-offset: -4px;
 }

@@ -10,7 +10,7 @@ export default function SpecsLink({ device, model, children }) {
     ? (children || 'Specifications') + ' · ' + new URL(custom).host
     : model?.id === 'canon-r6-v'
       ? 'Canon EOS R6 V specifications'
-      : children || 'Manufacturer specifications'
+      : model?.sourceLabel || children || 'Manufacturer specifications'
   const japanese = href.startsWith('https://www.sony.jp/')
   return (
     <a

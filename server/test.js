@@ -289,7 +289,7 @@ test('lens inventory upgrades once, with distinct optics and preserved Studio en
   assert.equal(upgraded.devices.filter(d => d.type === 'Lenses').length, 16)
   assert.equal(upgraded.devices[0], custom)
   assert.equal(modelFor(custom).id, 's35gm')
-  upgraded.devices.pop()
+  upgraded.devices = upgraded.devices.filter(row => row.id !== 'c35')
   assert.equal(withStudioGear(upgraded).devices.filter(d => d.type === 'Lenses').length, 15)
 })
 
@@ -408,30 +408,60 @@ test('a temporary display fallback leaves the original pairing restorable', () =
   assert.equal(display(models).lens.row.id, 's70200gm')
 })
 
-test('every built-in 3D model links to a unique manufacturer page', () => {
-  assert.equal(models.length, 31)
+test('each 3D model links to a distinct product, manufacturer range or manual', () => {
+  assert.equal(models.length, 47)
+  assert.equal(new Set(models.map(m => m.id)).size, models.length)
   assert.equal(new Set(models.map(m => m.source)).size, models.length)
   for (const model of models) {
     const url = new URL(model.source)
     assert.equal(url.protocol, 'https:')
-    assert.match(url.hostname, /\.(dji\.com|sony\.net|sony\.jp|nikon\.com|sigma-global\.com|tamron\.com|canon|canon\.com)$/)
+    if (model.id === 'comica-cvm-wm300' || model.id === 'godox-ad200') {
+      assert.equal(url.hostname, model.id === 'godox-ad200' ? 'www.bhphotovideo.com' : 'ikancorp.com')
+      assert.match(url.pathname, /\.pdf$/)
+      assert.match(model.sourceLabel, /manual/)
+    } else {
+      assert.match(url.hostname, /(^|\.)(dji\.com|sony\.net|sony\.jp|nikon\.com|sigma-global\.com|tamron\.com|canon|canon\.com|hiffin\.in|digitek\.net\.in|rode\.com|godox\.com)$/)
+    }
   }
 })
 
 test('DJI transmitter replaces the sample while keeping custom audio records', () => {
   const sound = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Sound')
-  assert.equal(sound.length, 1)
+  assert.equal(sound.length, 4)
   assert.equal(modelFor(sound[0]).id, 'dji-mic-mini-2')
   assert.equal(sound[0].sample, false)
   const sample = initialCatalog.devices.find(row => row.id === 'gear-5')
   const custom = { ...sample, text: 'Studio microphone' }
   const saved = withStudioGear({ gearEdition: 4, devices: [custom] })
-  assert.deepEqual(saved.devices, [custom, sound[0]])
-  saved.devices.pop()
-  assert.deepEqual(withStudioGear(saved).devices, [custom])
+  const additions = withStudioGear({ gearEdition: 5, devices: [] }).devices
+  assert.deepEqual(saved.devices, [custom, sound[0], ...additions])
+  saved.devices.splice(1, 1)
+  assert.deepEqual(withStudioGear(saved).devices, [custom, ...additions])
   const existing = { ...sound[0], id: 'studio-mic', text: 'Our interview mic' }
   const upgraded = withStudioGear({ gearEdition: 4, devices: [sample, existing] })
-  assert.deepEqual(upgraded.devices, [existing])
+  assert.deepEqual(upgraded.devices, [existing, ...additions])
+})
+
+test('edition 6 adds 16 models once, preserving custom entries and earlier deletions', () => {
+  const { devices, gearEdition } = withStudioGear({ gearEdition: 5, devices: [] })
+  assert.equal(gearEdition, 6)
+  assert.equal(devices.length, 16)
+  for (const [type, count] of [['Sound', 3], ['Lighting', 11], ['Drones', 2]]) {
+    assert.equal(devices.filter(row => row.type === type).length, count)
+  }
+  for (const row of devices) {
+    assert.equal(modelFor({ title: row.title }).id, row.id)
+    assert.ok(!row.sample && row.text.length > 50)
+    assert.equal(modelFor(row).specs.length, 3)
+  }
+  const mic = { id: 'custom', title: 'Rode VideoMic GO II', type: 'Sound', text: 'Saved copy' }
+  const light = { id: 'hiffin-hf-250pro', type: 'Lighting', title: 'Studio key', text: 'Our light' }
+  const saved = withStudioGear({ gearEdition: 5, devices: [mic, light] })
+  assert.deepEqual(saved.devices.slice(0, 2), [mic, light])
+  assert.deepEqual(new Set(saved.devices.map(row => modelFor(row).id)), new Set(devices.map(row => row.id)))
+  assert.equal(saved.devices.length, 16)
+  saved.devices = saved.devices.filter(row => row.id !== 'dji-mini-3')
+  assert.equal(withStudioGear(saved).devices.length, 15)
 })
 
 test('the catalogue version identifies the served gear edition and protects stale saves', async t => {

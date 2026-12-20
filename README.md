@@ -29,8 +29,10 @@ Start with the feature in the table. All paths are relative to `src/`.
 | Homepage process | `ProductionLine.jsx` controls playback and `ProductionScene.jsx` draws the SVG |
 | 3D collection, controls and rendering | `Gear.jsx`, `GearStage.jsx`, `gearMeshes.js` and `turntable.js` |
 | Lens pairing, mount rules and assembly | `Pairing.jsx`, `lensCompatibility.js`, `meshes/assembly.js` and `pairing.css` |
-| Model shapes and materials | `meshes/cameras.js`, `meshes/lenses.js`, `meshes/microphone.js` and shared `meshes/primitives.js` |
-| Equipment descriptions and specifications | `gearData.js` and `lenses.js` |
+| Cameras, lenses and the DJI microphone kit | `meshes/cameras.js`, `meshes/lenses.js` and `meshes/microphone.js` |
+| Microphones, lights, flashes and drones | `meshes/audio.js`, `meshes/lighting.js`, `meshes/flashes.js` and `meshes/drones.js` |
+| Shared geometry, displays and exploded views | `meshes/primitives.js` and `meshes/parts.js` |
+| Equipment descriptions and specifications | `gearData.js`, `lenses.js` and `equipment.js` |
 | Studio access, inbox and collections | `Admin.jsx` |
 | Studio forms, uploads and dialogs | `AdminEditor.jsx` and `AdminOverlay.jsx` |
 | Base styles, breakpoints and animation styles | `style.css`, `responsive.css` and `effects.css` |
@@ -84,6 +86,8 @@ The first run uses seed data from src/catalog.js. After the first edit the datab
 `src/motion.jsx` and `src/cinematic.jsx` use Anime.js for page transitions and interactive effects. The supplied transition reference inspired the page shutter, waveform and layered lens. The source video and its audio are not distributed.
 
 On the Devices page, `src/GearStage.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
+
+Choose **Sound**, **Lighting** or **Drones** and select a thumbnail. Use **Exploded view** to separate the illustrated parts and **Reassemble** to put them back together. Drag or press the arrow keys to rotate. Press Home while the canvas has focus to reset the view. A direct link such as `/devices?category=Drones&model=dji-air-3` opens a specific model.
 
 Open `/devices?view=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay.
 

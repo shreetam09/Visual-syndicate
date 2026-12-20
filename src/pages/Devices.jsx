@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Camera, Aperture, Mic, Sun, Video, Link2 } from 'lucide-react'
+import { Camera, Aperture, Mic, Sun, Video, Link2, Drone } from 'lucide-react'
 import { deviceUrl, lensSystems, pairingInventory, pairUrl, readCategory, readPair, selectPair } from '../lensCompatibility'
 import { transition } from '../motion'
 import '../pairing.css'
@@ -8,7 +8,7 @@ import { modelFor } from '../gearData'
 import { useCatalog, Eyebrow, Filters, Invite } from '../Page'
 
 const Gear = React.lazy(() => import('../Gear'))
-const icons = { Camera, Lenses: Aperture, Motion: Video, Lighting: Sun, Sound: Mic }
+const icons = { Camera, Lenses: Aperture, Motion: Video, Lighting: Sun, Sound: Mic, Drones: Drone }
 
 export default function Devices({ replaceUrl }) {
   const { devices } = useCatalog()

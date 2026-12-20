@@ -23,7 +23,12 @@ import { createView } from './turntable'
 function createRenderer(el, model, micOnly = false) {
   const { id, body } = model
   const mesh = construct(id, body, model.optic, micOnly)
-  const draw = createView(el, mesh)
+  const draw = createView(el, mesh, { fit: !!model.view })
+  if (model.view) {
+    const [yaw, pitch] = model.view
+    return (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) =>
+      draw(width, height, yaw + angle + .3 * spread, pitch + tilt, spread, zoom)
+  }
   if (id === 'dji-mic-mini-2' && !micOnly) {
     return (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) => {
       const lift = Math.max(0, spread)
@@ -148,8 +153,8 @@ export function Stage({ model, title, pair }) {
         }
         track.seek(position)
         spread = mount.separation
-      } else if (kit && !reducedMotion.matches) {
-        // Allow time to clear the lid before raising the contents.
+      } else if ((kit || model.view) && !reducedMotion.matches) {
+        // Ease the components apart as a unit, including a reversal mid-motion.
         const duration = Math.max(1, 620 * Math.abs(goal - from))
         elapsed += dt
         spread = from + (goal - from) * eases.inOutSine(Math.min(elapsed / duration, 1))
@@ -292,7 +297,7 @@ export function Stage({ model, title, pair }) {
   const expandLabel = kit ? (expanded ? 'Dock kit' : 'Expanded view') :
     (expanded ? 'Reassemble' : 'Exploded view')
   return (
-    <div className={'gear-stage' + (hasKit ? ' mic-stage' : pair ? ' pair-stage' : '')}>
+    <div className={'gear-stage' + (hasKit ? ' mic-stage' : pair ? ' pair-stage' : model.view ? ' equipment-stage' : '')}>
       <div className="gear-halo" aria-hidden="true" />
       {pair ? (
         <button className="pair-replay" onClick={() => act('replay')}>
