@@ -42,13 +42,13 @@ export function deviceUrl(href, category, devices) {
   if (query.get('view') === 'pairing') query.delete('view')
   if (!keepModel) query.delete('model')
   query.delete('lens')
-  query.delete('exactCategory')
-  if (category === 'All') query.delete('category')
-  else {
-    const lower = category.toLowerCase()
-    const ambiguous = devices.some(row => row.type !== category && row.type.toLowerCase() === lower)
-    query.set('category', ambiguous ? category : lower)
-    if (ambiguous) query.set('exactCategory', '1')
+  if (category === 'All') {
+    query.delete('category')
+    query.delete('exactCategory')
+  } else {
+    // Studio can add a differently capitalized label after this URL is shared.
+    query.set('category', category)
+    query.set('exactCategory', '1')
   }
   return url.href
 }

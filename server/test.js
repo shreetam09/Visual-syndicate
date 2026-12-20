@@ -348,7 +348,8 @@ test('pairing links round-trip independently of Studio categories', async () => 
   assert.deepEqual(readPair(link.searchParams), { camera: 'body 1', lens: 'lens+2' })
   const category = new URL(deviceUrl(link.href, 'Pairing', devices))
   assert.equal(readPair(category.searchParams), null)
-  assert.equal(category.searchParams.get('category'), 'pairing')
+  assert.equal(category.searchParams.get('category'), 'Pairing')
+  assert.equal(category.searchParams.get('exactCategory'), '1')
   assert.equal(deviceUrl(link.href, 'All', devices), 'https://studio.test/devices?ref=test#gear')
 })
 
@@ -365,6 +366,18 @@ test('category links preserve published models and distinguish exact Studio labe
     assert.equal(query.get('model'), 'nikon-z6-ii')
     assert.equal(deviceUrl('https://studio.test/devices?' + query, 'All', devices),
       'https://studio.test/devices?model=nikon-z6-ii')
+  }
+})
+
+test('saved category links survive a later Studio label that differs only in case', async () => {
+  const { readCategory, deviceUrl } = await import('../src/lensCompatibility.js')
+  for (const [selected, added] of [['Camera', 'camera'], ['audio', 'Audio']]) {
+    const devices = [{ type: 'Other' }, { type: selected }]
+    const saved = new URL(deviceUrl('https://studio.test/devices', selected, devices))
+    devices[0].type = added
+    assert.equal(readCategory(saved.searchParams, devices), selected)
+    const legacy = new URLSearchParams({ category: selected.toLowerCase() })
+    assert.equal(readCategory(legacy, devices), added)
   }
 })
 

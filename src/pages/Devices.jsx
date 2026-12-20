@@ -54,7 +54,7 @@ export default function Devices({ replaceUrl }) {
     if (request) return // Browsing a temporary fallback keeps the saved pair.
     const url = new URL(location.href)
     url.searchParams.set('model', id)
-    replaceUrl(url.href)
+    replaceUrl(deviceUrl(url.href, filter, devices))
   }
   function openPair(row) {
     if (pairing) {

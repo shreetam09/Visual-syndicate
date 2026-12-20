@@ -84,7 +84,9 @@ The first run uses seed data from src/catalog.js. After the first edit the datab
 
 On the Devices page, `src/GearStage.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
 
-Open `/devices?view=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay. A Studio category named Pairing keeps its own `/devices?category=pairing` link.
+Open `/devices?view=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay.
+
+New category links preserve the Studio label's capitalization, as in `/devices?category=Pairing&exactCategory=1`. Older category links without `exactCategory=1` still use the first case-insensitive match.
 
 Older preview URLs with `category=pairing` and a nonempty `lens` still open the pair viewer. Without a lens, the category link behaves like any other collection filter, even when Studio renames or removes that category.
 
