@@ -37,6 +37,26 @@
 .contact label {
   min-width: 0;
 }
+.contact-intro {
+  position: relative;
+}
+.contact-tunnel {
+  display: block;
+  width: 100%;
+  height: clamp(270px, 25vw, 370px);
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse closest-side, black 50%, transparent);
+}
+@media (max-width: 730px) {
+  .contact-tunnel {
+    position: absolute;
+    right: -4vw;
+    top: 0;
+    width: 34%;
+    height: clamp(100px, 27vw, 160px);
+    mask-image: radial-gradient(ellipse closest-side, black 36%, transparent);
+  }
+}
 .studio > img {
   width: 100%;
 }

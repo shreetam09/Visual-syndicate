@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react'
 import { Check, Plus, MapPin } from 'lucide-react'
 import { servicesFor } from '../catalog'
 import { useCatalog, Eyebrow } from '../Page'
+import ParticleVoid from '../ParticleVoid'
+
+const tunnelColors = ['#f5ba26', '#fff3da', '#f6ebd5']
 
 export default function Contact() {
   const services = servicesFor(useCatalog())
@@ -41,7 +44,7 @@ export default function Contact() {
   }
   return (
     <section className="wrap contact">
-      <div>
+      <div className="contact-intro">
         <Eyebrow>Start a project</Eyebrow>
         <h1>
           Let's <em>talk</em>
@@ -68,6 +71,7 @@ export default function Contact() {
             ))}
           </details>
         )}
+        <ParticleVoid className="contact-tunnel" colors={tunnelColors} />
       </div>
       {receipt ? (
         <div className="success" role="status">
