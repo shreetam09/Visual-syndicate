@@ -23,6 +23,7 @@ Start with the feature in the table. All paths are relative to `src/`.
 | --- | --- |
 | Routing, navigation and catalogue loading | `main.jsx` |
 | Shared page layout, links, filters and catalogue context | `Page.jsx` |
+| Default content and shared service and link rules | `catalog.js` and `catalogFields.js` |
 | Homepage, showreel and projects gallery | `pages/Portfolio.jsx` |
 | Devices, team, pricing and contact | `pages/Devices.jsx`, `pages/Team.jsx`, `pages/Pricing.jsx`, `pages/Contact.jsx` |
 | Homepage process | `ProductionLine.jsx` controls playback and `ProductionScene.jsx` draws the SVG |
@@ -60,7 +61,7 @@ This lists the latest 50 submissions as JSON. Use `npm run enquiries -- 50` for 
 
 The setup script creates a random 256-bit ADMIN_API_KEY in .env and preserves any existing .env. Use a password manager or hosting secret manager for production. Keep the key out of frontend builds, screenshots, source control and public URLs. Only enter it on the trusted admin page. To rotate the key, replace it in the server environment with a fresh 64-character random hexadecimal string and restart. Any clients must use the new key.
 
-- POST /api/enquiries accepts JSON with name, email, service and brief. The brief must be 10 to 3,000 characters. Allowed services are in src/catalog.js. Successful requests receive a UUID and timestamp.
+- POST /api/enquiries accepts JSON with name, email, service and brief. The brief must be 10 to 3,000 characters. `servicesFor` in `src/catalogFields.js` lists the available services using the current pricing catalogue. Successful requests receive a UUID and timestamp.
 - GET /api/admin/enquiries?offset=0 requires X-API-Key and returns up to 50 enquiries. Missing or invalid keys receive HTTP 401. Each process limits submissions and failed admin authentication attempts independently to eight per minute per IP.
 - The private hosted preview and local Node app have separate data. The preview uses a Worker, D1 and R2. Open /admin as the owner while the site is private. The first signed-in admin session binds a stable account ID. Check that binding before enabling any other visitors. A hosted STUDIO_OWNER_ID override must refer to the platform’s site-scoped identity. The Node app uses PostgreSQL and the private read API. Switching databases does not transfer existing records.
 

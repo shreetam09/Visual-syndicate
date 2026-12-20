@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { ImagePlus } from 'lucide-react'
-import { profileUrl } from './catalog.js'
+import { profileUrl } from './catalogFields.js'
 import Overlay from './AdminOverlay'
 
 async function compress(file) {

@@ -208,7 +208,7 @@ export function buildLens(mesh, model, design) {
     body(band, grip, R - 1, shell, R - 1.8)
     bevel(band, R - 1.6, .5, seam)
     const mid = (band + grip) / 2
-    const name = brand === 'NIKKOR' ? brand : brand.toUpperCase()
+    const name = brand.toUpperCase()
     if (tele) {
       // Tripod collar and foot on the long white zoom.
       body(16, 36, R + 1, ivory, R - 4)

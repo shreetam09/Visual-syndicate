@@ -1,4 +1,5 @@
-import { servicesFor, initialCatalog } from '../src/catalog.js'
+import { initialCatalog } from '../src/catalog.js'
+import { servicesFor } from '../src/catalogFields.js'
 import { catalog, change, fail, respond } from './studio.js'
 
 const clean = (v) => (typeof v === 'string' ? v.trim() : '')

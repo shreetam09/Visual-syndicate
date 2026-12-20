@@ -1,7 +1,7 @@
 const packages = [
   {
     name: 'Photography',
-    price: '5,000',
+    price: 5_000,
     tagline: 'Portraits, products or a small event.',
     items: [
       'Up to 2 hours on location',
@@ -11,7 +11,7 @@ const packages = [
   },
   {
     name: 'Filmmaking',
-    price: '12,000',
+    price: 12_000,
     tagline: 'A short film for your brand or event.',
     items: [
       'Half-day shoot at one location',
@@ -21,7 +21,7 @@ const packages = [
   },
   {
     name: 'Video editing',
-    price: '3,000',
+    price: 3_000,
     tagline: 'A finished cut from your footage.',
     items: [
       'Up to 30 minutes of source material',
@@ -126,31 +126,6 @@ export const initialCatalog = {
   pricing: packages.map((p, i) => ({
     ...p,
     id: 'price-' + i,
-    price: Number(p.price.replaceAll(',', '')),
     sample: true,
   })),
-}
-export const servicesFor = (catalog) =>
-  Array.from(
-    new Set([
-      ...catalog.pricing.map((p) => p.name),
-      'Design',
-      'Custom project',
-    ]),
-  )
-
-export function profileUrl(key, value) {
-  if (typeof value !== 'string' || value.length > 1000 ||
-      !/^https:\/\//i.test(value) || /[\x00-\x20\\]/.test(value)) return null
-  try {
-    const url = new URL(value)
-    if (url.username || url.password || url.href.length > 1000) return null
-    if (key !== 'portfolio') {
-      const domain = key + '.com'
-      if (url.hostname !== domain && !url.hostname.endsWith('.' + domain)) return null
-    }
-    return url.href
-  } catch {
-    return null
-  }
 }

@@ -1,22 +1,20 @@
 import React, { useLayoutEffect, useRef } from 'react'
 import { animate, stagger, createAnimatable, svg } from 'animejs'
+import { reducedMotion } from './motion'
 import './cinematic.css'
-
-const preference = () => matchMedia('(prefers-reduced-motion: reduce)')
 
 // Restore inline styles immediately if the visitor changes motion preferences.
 function useAnimation(setup, deps) {
   useLayoutEffect(() => {
-    const media = preference()
     let cleanup
     function refresh() {
       cleanup?.()
-      cleanup = !media.matches ? setup() : undefined
+      cleanup = !reducedMotion.matches ? setup() : undefined
     }
     refresh()
-    media.addEventListener('change', refresh)
+    reducedMotion.addEventListener('change', refresh)
     return () => {
-      media.removeEventListener('change', refresh)
+      reducedMotion.removeEventListener('change', refresh)
       cleanup?.()
     }
   }, deps)
@@ -153,7 +151,7 @@ export function useMagnets(url) {
 }
 
 export function expandProject(dialog, origin) {
-  if (!origin || preference().matches) return
+  if (!origin || reducedMotion.matches) return
   const source = origin.getBoundingClientRect()
   const dest = dialog.getBoundingClientRect()
   const panel = animate(dialog, {
@@ -167,26 +165,24 @@ export function expandProject(dialog, origin) {
     y: [18, 0], opacity: [0, 1], delay: stagger(42, { start: 160 }),
     duration: 340, ease: 'outCubic',
   })
-  const media = preference()
   const clear = () => {
-    media.removeEventListener('change', clear)
+    reducedMotion.removeEventListener('change', clear)
     panel.revert()
     details.revert()
   }
-  media.addEventListener('change', clear)
+  reducedMotion.addEventListener('change', clear)
   return clear
 }
 
 // Scrub a paused Anime.js animation without intercepting scroll or touch events.
 export function scrub(element, state, properties, progress, render) {
-  const media = preference()
   const sequence = animate(state, {
     ...properties, duration: 1000, ease: 'linear', autoplay: false,
   })
   let frame
   const sync = () => {
     frame = null
-    const fraction = media.matches ? 0 : Math.max(0, Math.min(1, progress(element.getBoundingClientRect())))
+    const fraction = reducedMotion.matches ? 0 : Math.max(0, Math.min(1, progress(element.getBoundingClientRect())))
     sequence.seek(fraction * 1000)
     render()
   }
@@ -195,14 +191,14 @@ export function scrub(element, state, properties, progress, render) {
   observer.observe(element)
   window.addEventListener('scroll', request, { passive: true })
   window.addEventListener('resize', request)
-  media.addEventListener('change', request)
+  reducedMotion.addEventListener('change', request)
   request()
   return () => {
     cancelAnimationFrame(frame)
     observer.disconnect()
     window.removeEventListener('scroll', request)
     window.removeEventListener('resize', request)
-    media.removeEventListener('change', request)
+    reducedMotion.removeEventListener('change', request)
     sequence.cancel()
   }
 }

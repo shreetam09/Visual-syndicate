@@ -1,6 +1,6 @@
 import React from 'react'
 import { ExternalLink } from 'lucide-react'
-import { profileUrl } from './catalog.js'
+import { profileUrl } from './catalogFields.js'
 
 export default function SpecsLink({ device, model, children }) {
   const custom = profileUrl('portfolio', device.specUrl)

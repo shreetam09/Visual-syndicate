@@ -124,7 +124,7 @@ function Enquiries({ access }) {
             </small>
             <small>Newest first</small>
           </div>
-          {!inbox.total ? (
+          {!inbox.total && (
             <div className="blank-state">
               <Mail />
               <h3>{query ? 'No matches' : 'No enquiries yet'}</h3>
@@ -134,28 +134,25 @@ function Enquiries({ access }) {
                   : 'New briefs from your contact form will appear here.'}
               </p>
             </div>
-          ) : (
-            <div className="inbox-list">
-              {inbox.enquiries.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => select(item)}
-                  className="inbox-row"
-                >
-                  <span>
-                    <b>{item.name}</b>
-                    <small>{item.email}</small>
-                  </span>
-                  <span>
-                    <b>{item.service}</b>
-                    <small>{item.brief}</small>
-                  </span>
-                  <time>{date(item.created)}</time>
-                  <ChevronRight size={19} />
-                </button>
-              ))}
-            </div>
           )}
+          {inbox.enquiries.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => select(item)}
+              className="inbox-row"
+            >
+              <span>
+                <b>{item.name}</b>
+                <small>{item.email}</small>
+              </span>
+              <span>
+                <b>{item.service}</b>
+                <small>{item.brief}</small>
+              </span>
+              <time>{date(item.created)}</time>
+              <ChevronRight size={19} />
+            </button>
+          ))}
           {inbox.total > limit && (
             <div className="pager">
               <button

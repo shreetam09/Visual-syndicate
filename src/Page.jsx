@@ -1,5 +1,5 @@
 import React from 'react'
-import { shutter, WaveInvite, transition } from './motion'
+import { reducedMotion, shutter, WaveInvite, transition } from './motion'
 
 export const Catalog = React.createContext(null)
 export const useCatalog = () => React.useContext(Catalog)
@@ -22,9 +22,7 @@ export function Link({ href, children, ...props }) {
         if (href === '/#process' && location.pathname === '/') {
           if (location.hash !== '#process') history.pushState({}, '', href)
           document.getElementById('process')?.scrollIntoView({
-            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-              ? 'instant'
-              : 'smooth',
+            behavior: reducedMotion.matches ? 'instant' : 'smooth',
           })
           return
         }
@@ -46,14 +44,12 @@ export function Page({ label, first, last, children, description }) {
   return (
     <>
       <section className="wrap page">
-        <div>
-          <div>
-            <Eyebrow>{label}</Eyebrow>
-            <h1>
-              {first} <em>{last}</em>
-            </h1>
-            <p className="desc">{description}</p>
-          </div>
+        <div className="page-heading">
+          <Eyebrow>{label}</Eyebrow>
+          <h1>
+            {first} <em>{last}</em>
+          </h1>
+          <p className="desc">{description}</p>
         </div>
         {children}
       </section>

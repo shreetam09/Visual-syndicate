@@ -139,7 +139,6 @@ summary {
 .brand {
   mix-blend-mode: screen;
   gap: 10px;
-  line-height: 0.98;
   font: 400 1.15rem/0.99 var(--display);
   text-transform: uppercase;
   letter-spacing: 0.035em;
@@ -177,19 +176,9 @@ nav a {
 nav a:hover,
 nav [aria-current],
 .more:hover,
-.role svg,
 .location svg,
 footer svg {
   color: var(--gold);
-}
-nav [aria-current]:after {
-  content: '';
-  position: absolute;
-  bottom: 4px;
-  height: 2px;
-  background: var(--gold);
-  left: 0;
-  right: 0;
 }
 .btn {
   justify-content: center;

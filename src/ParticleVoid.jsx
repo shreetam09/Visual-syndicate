@@ -1,39 +1,36 @@
 // Particle Tunnel — adapted from the supplied Originkit component.
 import React, { useEffect, useRef } from 'react'
 import { animate } from 'animejs'
+import { reducedMotion } from './motion'
 
-const white = ['#ffffff']
+const palette = ['#f5ba26', '#fff3da', '#f6ebd5']
 const depth = 600
 const perspective = 200
+const inner = 10
+const outer = inner * (perspective + depth) / perspective
+const rings = 15
+const spacing = depth / rings
+const spokes = 30
 const tau = 2 * Math.PI
+const rays = Array.from({ length: spokes }, (_, i) => {
+  const angle = i * tau / spokes
+  return [Math.cos(angle), Math.sin(angle)]
+})
 
-export default function ParticleVoid({
-  x = 50, y = 50, radius = 10, density = 30, gap = 40, particleSize = 4,
-  colors = white, direction = 'inside', speed = 2, className, style,
-}) {
+export default function ParticleVoid() {
   const ref = useRef(null)
   useEffect(() => {
     const canvas = ref.current
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const palette = colors.length ? colors : white
-    const spokes = Math.max(1, Math.round(density))
-    const rays = Array.from({ length: spokes }, (_, i) => {
-      const angle = i * tau / spokes
-      return [Math.cos(angle), Math.sin(angle)]
-    })
-    const rings = Math.max(1, Math.round(depth / Math.max(10, gap)))
-    const spacing = depth / rings
-    const inner = Math.max(0, radius)
-    const outer = inner * (perspective + depth) / perspective
     let w = 0, h = 0, visible = false
     const flow = { offset: 0 }
 
     function draw() {
       if (!w || !h) return
-      const cx = w * x / 100, cy = h * y / 100
-      const dot = particleSize * Math.min(1, Math.max(0.55, w / 240))
+      const cx = w / 2, cy = h / 2
+      const dot = 4 * Math.min(1, Math.max(0.55, w / 240))
       const shift = Math.floor(flow.offset / spacing)
       const remainder = flow.offset - shift * spacing
       ctx.clearRect(0, 0, w, h)
@@ -44,14 +41,12 @@ export default function ParticleVoid({
         const z = k * spacing + remainder
         const t = z / depth
         const scale = perspective / (perspective + z)
-        const r = (outer + (1 - t) * w / 2) * scale
-        const px = w / 2 + (cx - w / 2) * t
-        const py = h / 2 + (cy - h / 2) * t
+        const r = (outer + (1 - t) * cx) * scale
         const size = Math.max(0.4, dot * scale)
         const ring = (k - shift + rings) % rings
         ctx.globalAlpha = 1 - t * 0.9
         for (let i = 0; i < spokes; i++) {
-          const dx = px + rays[i][0] * r, dy = py + rays[i][1] * r
+          const dx = cx + rays[i][0] * r, dy = cy + rays[i][1] * r
           if (dx < -size || dx > w + size || dy < -size || dy > h + size) continue
           ctx.fillStyle = palette[(i + ring) % palette.length]
           ctx.beginPath()
@@ -66,15 +61,12 @@ export default function ParticleVoid({
       ctx.fill()
     }
 
-    const motion = matchMedia('(prefers-reduced-motion: reduce)')
-    const animation = speed > 0 && animate(flow, {
-      offset: direction === 'outside' ? -depth : depth,
-      duration: depth * 1000 / (30 * speed),
+    const animation = animate(flow, {
+      offset: depth, duration: 10_000,
       autoplay: false, loop: true, ease: 'linear', onUpdate: draw,
     })
     function sync() {
-      if (!animation) return
-      if (visible && !motion.matches && !document.hidden) animation.resume()
+      if (visible && !reducedMotion.matches && !document.hidden) animation.resume()
       else animation.pause()
     }
     const resize = new ResizeObserver(([entry]) => {
@@ -92,16 +84,16 @@ export default function ParticleVoid({
     })
     resize.observe(canvas)
     viewport.observe(canvas)
-    motion.addEventListener('change', sync)
+    reducedMotion.addEventListener('change', sync)
     document.addEventListener('visibilitychange', sync)
     return () => {
       resize.disconnect()
       viewport.disconnect()
-      motion.removeEventListener('change', sync)
+      reducedMotion.removeEventListener('change', sync)
       document.removeEventListener('visibilitychange', sync)
-      if (animation) animation.cancel()
+      animation.cancel()
     }
-  }, [x, y, radius, density, gap, particleSize, colors, direction, speed])
+  }, [])
 
-  return <canvas ref={ref} className={className} style={style} aria-hidden="true" />
+  return <canvas ref={ref} className="contact-tunnel" aria-hidden="true" />
 }

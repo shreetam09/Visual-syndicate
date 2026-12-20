@@ -1,5 +1,6 @@
 import { animate, eases } from 'animejs'
 import { scrub } from './cinematic'
+import { reducedMotion } from './motion'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   RotateCcw,
@@ -83,16 +84,15 @@ export function Stage({ model, title, pair }) {
   useEffect(() => {
     const el = canvas.current
     const render = pair ? createAssembly(el, pair) : createRenderer(el, model, micOnly)
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
     // Seek Anime.js on the viewer's frame clock so a slow device still shows
     // the locking motion. Reversing mid-flight continues from the same pose.
     const mount = { separation: 0 }
     const track = pair && animate(mount, {
       separation: 1, ease: 'inOutSine', duration: 1100, autoplay: false,
     })
-    let position = track && !reduce.matches ? track.duration : 0
+    let position = track && !reducedMotion.matches ? track.duration : 0
     let replay = false
-    let yaw = reduce.matches || pair ? 0 : -0.34,
+    let yaw = reducedMotion.matches || pair ? 0 : -0.34,
       pitch = 0,
       spread = view === 'Case' ? -1 : 0,
       from = spread,
@@ -102,7 +102,7 @@ export function Stage({ model, title, pair }) {
       goal = spread,
       goalScale = 1
     let auto = false,
-      enter = !reduce.matches && !pair,
+      enter = !reducedMotion.matches && !pair,
       drag = null,
       visible = true,
       frame,
@@ -127,7 +127,7 @@ export function Stage({ model, title, pair }) {
     function draw(t) {
       const dt = last ? Math.min(64, t - last) : 16
       last = t
-      const ease = reduce.matches ? 1 : 1 - Math.exp(-dt / 108)
+      const ease = reducedMotion.matches ? 1 : 1 - Math.exp(-dt / 108)
       if (enter) {
         yaw += -yaw * ease * 0.67
         if (Math.abs(yaw) < 0.003) {
@@ -137,7 +137,7 @@ export function Stage({ model, title, pair }) {
       }
       if (auto) yaw += 0.00046 * dt
       if (track) {
-        if (reduce.matches) {
+        if (reducedMotion.matches) {
           replay = false
           position = goal * track.duration
         } else if (goal || replay) {
@@ -148,7 +148,7 @@ export function Stage({ model, title, pair }) {
         }
         track.seek(position)
         spread = mount.separation
-      } else if (kit && !reduce.matches) {
+      } else if (kit && !reducedMotion.matches) {
         // Allow time to clear the lid before raising the contents.
         const duration = Math.max(1, 620 * Math.abs(goal - from))
         elapsed += dt
@@ -261,7 +261,7 @@ export function Stage({ model, title, pair }) {
       schedule()
     })
     observer.observe(el)
-    reduce.addEventListener('change', schedule)
+    reducedMotion.addEventListener('change', schedule)
     schedule()
     return () => {
       cancelAnimationFrame(frame)
@@ -269,7 +269,7 @@ export function Stage({ model, title, pair }) {
       if (!manual) release()
       sizing.disconnect()
       observer.disconnect()
-      reduce.removeEventListener('change', schedule)
+      reducedMotion.removeEventListener('change', schedule)
     }
   }, [model.id, micOnly, pair?.lens.model.id])
   const act = (method, ...args) => controls.current?.[method](...args)

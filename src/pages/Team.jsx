@@ -1,7 +1,13 @@
 import React from 'react'
 import { Clapperboard, Focus, ScanLine } from 'lucide-react'
-import { profileUrl } from '../catalog'
+import { profileUrl } from '../catalogFields.js'
 import { useCatalog, Eyebrow, Page } from '../Page'
+
+function Portrait({ member }) {
+  return member.image
+    ? <img src={member.image} alt={member.name} />
+    : <div className="initials">{member.name.charAt(0)}</div>
+}
 
 function ProfileLinks({ member }) {
   const profiles = [
@@ -37,7 +43,7 @@ const collaboration = {
 
 export default function Team() {
   const { team } = useCatalog()
-  const leads = ['sagar-kumar-mohakud', 'founder']
+  const leads = Object.keys(collaboration)
     .map(id => team.find(member => member.id === id))
     .filter(Boolean)
   const crew = team.filter(member => !leads.includes(member))
@@ -50,11 +56,7 @@ export default function Team() {
     >
       {leads.map(member => (
         <article key={member.id} className="profile">
-          {member.image ? (
-            <img src={member.image} alt={member.name} />
-          ) : (
-            <div className="initials">{member.name.charAt(0)}</div>
-          )}
+          <Portrait member={member} />
           <div>
             <Eyebrow>{member.role}</Eyebrow>
             <h2>{member.name}</h2>
@@ -77,11 +79,7 @@ export default function Team() {
         <div className="member-grid">
           {crew.map((m) => (
             <article key={m.id}>
-              {m.image ? (
-                <img src={m.image} alt={m.name} />
-              ) : (
-                <div className="initials">{m.name.charAt(0)}</div>
-              )}
+              <Portrait member={m} />
               <small>{m.role}</small>
               <h3>{m.name}</h3>
               <p>{m.text}</p>

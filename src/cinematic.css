@@ -20,7 +20,7 @@
 }
 .nav-marker { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  dialog.projectDetails[open], header nav.open { animation: none; }
+  dialog.projectDetails[open] { animation: none; }
   @media (min-width: 961px) {
     header nav { position: relative; }
     header nav a::after { display: none; }

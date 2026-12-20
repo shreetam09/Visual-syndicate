@@ -4,7 +4,14 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { openPostgres } from './postgres.js'
+import { openPostgres, prepareStudio } from './postgres.js'
+import { catalog, change } from './studio.js'
+import { initialCatalog } from '../src/catalog.js'
+import { modelFor, models, withStudioGear } from '../src/gearData.js'
+import {
+  compareLenses, deviceUrl, pairingDetails, pairingInventory,
+  pairUrl, readCategory, readPair, selectPair,
+} from '../src/lensCompatibility.js'
 import { api } from './api.js'
 
 const sample = {
@@ -244,11 +251,8 @@ test('admin can manage every section, search original enquiries and reject stale
   }
 })
 
-test('camera inventory upgrades once and respects Studio edits and removals', async () => {
-  const { withStudioGear } = await import('../src/gearData.js')
-  const { initialCatalog } = await import('../src/catalog.js')
-  const catalog = withStudioGear(initialCatalog)
-  const cameras = catalog.devices.filter(row => row.type === 'Camera')
+test('camera inventory upgrades once and respects Studio edits and removals', () => {
+  const cameras = withStudioGear(initialCatalog).devices.filter(row => row.type === 'Camera')
   assert.equal(cameras.length, 11)
   assert.equal(new Set(cameras.map(row => row.id)).size, 11)
   assert.ok(cameras.every(row => !row.sample))
@@ -260,9 +264,7 @@ test('camera inventory upgrades once and respects Studio edits and removals', as
   assert.equal(withStudioGear(existing).devices.filter(d => d.type === 'Camera').length, 8)
 })
 
-test('each studio camera has its own viewer model and the R6 rename respects saved edits', async () => {
-  const { withStudioGear, modelFor } = await import('../src/gearData.js')
-  const { initialCatalog } = await import('../src/catalog.js')
+test('each studio camera has its own viewer model and the R6 rename respects saved edits', () => {
   const cameras = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Camera')
   const ids = cameras.map(row => modelFor(row).id)
   assert.equal(new Set(ids).size, 11)
@@ -273,15 +275,13 @@ test('each studio camera has its own viewer model and the R6 rename respects sav
   assert.deepEqual(upgrade(custom), [custom])
 })
 
-test('lens inventory upgrades once, with distinct optics and preserved Studio entries', async () => {
-  const { withStudioGear, modelFor } = await import('../src/gearData.js')
-  const { initialCatalog } = await import('../src/catalog.js')
+test('lens inventory upgrades once, with distinct optics and preserved Studio entries', () => {
   const lenses = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Lenses')
   assert.equal(lenses.length, 19)
-  const models = lenses.map(modelFor)
-  assert.equal(new Set(models.map(m => m.id)).size, 19)
+  const optics = lenses.map(modelFor)
+  assert.equal(new Set(optics.map(m => m.id)).size, 19)
   for (const [system, count] of [['Sony', 8], ['Nikon', 7], ['Canon', 4]]) {
-    assert.equal(models.filter(m => m.system === system).length, count)
+    assert.equal(optics.filter(m => m.system === system).length, count)
   }
   assert.ok(lenses.every(d => !d.sample && d.text.length > 50))
   const custom = { id: 'custom', type: 'Lenses', title: 'Sony 35mm GM f/1.4', text: 'Saved' }
@@ -293,9 +293,17 @@ test('lens inventory upgrades once, with distinct optics and preserved Studio en
   assert.equal(withStudioGear(upgraded).devices.filter(d => d.type === 'Lenses').length, 15)
 })
 
-test('3D pairing covers the published bodies and lenses with the right mounts', async () => {
-  const { models } = await import('../src/gearData.js')
-  const { pairingInventory, pairingDetails, selectPair } = await import('../src/lensCompatibility.js')
+test('collection and pairing use the same lens order and keep ties in Studio order', () => {
+  const ids = ['c50', 's70200gm', 'n35', 's2470gm', 'sg2470', 's35gm', 'n2470f4']
+  const lenses = ids.map(id => modelFor({ id }))
+  const ordered = [...lenses].sort(compareLenses)
+  assert.deepEqual(ordered.map(lens => lens.id),
+    ['s2470gm', 'sg2470', 's35gm', 's70200gm', 'n2470f4', 'n35', 'c50'])
+  const kits = pairingInventory([...lenses, modelFor({ id: 'sony-a7-iv' })])
+  assert.deepEqual(kits[0].lenses.map(lens => lens.model), ordered.slice(0, 4))
+})
+
+test('3D pairing covers the published bodies and lenses with the right mounts', () => {
   const kits = pairingInventory(models)
   const adapters = new Map([
     ['n18140', 'FTZ'], ['t2470', 'FTZ'], ['c85', 'EF–EOS R'], ['c2470', 'EF–EOS R'],
@@ -319,8 +327,7 @@ test('3D pairing covers the published bodies and lenses with the right mounts', 
   assert.equal(selectPair(kits, null, 'n50').camera.model.brand, 'Nikon')
 })
 
-test('pairing honours Studio edits, removals and stale selections', async () => {
-  const { pairingInventory, selectPair } = await import('../src/lensCompatibility.js')
+test('pairing honours Studio edits, removals and stale selections', () => {
   const camera = { id: 'zve10', type: 'Camera', title: 'Studio body' }
   const lens = { id: 'custom', type: 'Lenses', title: 'Sony 35mm f/1.4 GM' }
   assert.deepEqual(pairingInventory([camera]), [])
@@ -332,8 +339,7 @@ test('pairing honours Studio edits, removals and stale selections', async () => 
   assert.equal(selectPair([]), null)
 })
 
-test('pairing links round-trip independently of Studio categories', async () => {
-  const { readPair, deviceUrl, pairUrl } = await import('../src/lensCompatibility.js')
+test('pairing links round-trip independently of Studio categories', () => {
   const devices = [{ type: 'Pairing' }]
   const legacy = new URL('https://studio.test/devices?category=pairing&ref=test#gear')
   assert.equal(readPair(legacy.searchParams), null)
@@ -353,8 +359,7 @@ test('pairing links round-trip independently of Studio categories', async () => 
   assert.equal(deviceUrl(link.href, 'All', devices), 'https://studio.test/devices?ref=test#gear')
 })
 
-test('category links preserve published models and distinguish exact Studio labels', async () => {
-  const { readCategory, deviceUrl } = await import('../src/lensCompatibility.js')
+test('category links preserve published models and distinguish exact Studio labels', () => {
   const devices = [{ id: 'nikon-z6-ii', type: 'Camera' }, { type: 'Audio' }, { type: 'audio' }]
   const link = 'https://studio.test/devices?category=camera&model=nikon-z6-ii'
   assert.equal(readCategory(new URL(link).searchParams, devices), 'Camera')
@@ -369,8 +374,7 @@ test('category links preserve published models and distinguish exact Studio labe
   }
 })
 
-test('saved category links survive a later Studio label that differs only in case', async () => {
-  const { readCategory, deviceUrl } = await import('../src/lensCompatibility.js')
+test('saved category links survive a later Studio label that differs only in case', () => {
   for (const [selected, added] of [['Camera', 'camera'], ['audio', 'Audio']]) {
     const devices = [{ type: 'Other' }, { type: selected }]
     const saved = new URL(deviceUrl('https://studio.test/devices', selected, devices))
@@ -381,23 +385,19 @@ test('saved category links survive a later Studio label that differs only in cas
   }
 })
 
-test('category transitions drop removed models and clear exact labels in pairing mode', async () => {
-  const { deviceUrl, pairUrl } = await import('../src/lensCompatibility.js')
+test('category transitions drop removed models and clear exact labels in pairing mode', () => {
   const link = 'https://studio.test/devices?category=camera&exactCategory=1&model=nikon-z6-ii'
   assert.equal(deviceUrl(link, 'All', []), 'https://studio.test/devices')
   assert.equal(new URL(pairUrl(link, 'body', 'lens')).searchParams.has('exactCategory'), false)
 })
 
-test('an unrecognized Studio title keeps its standalone selection while the row exists', async () => {
-  const { deviceUrl } = await import('../src/lensCompatibility.js')
+test('an unrecognized Studio title keeps its standalone selection while the row exists', () => {
   const devices = [{ id: 'custom', type: 'Camera', title: 'Under revision' }]
   const link = 'https://studio.test/devices?category=camera&model=custom'
   assert.equal(deviceUrl(link, 'All', devices), 'https://studio.test/devices?model=custom')
 })
 
-test('a temporary display fallback leaves the original pairing restorable', async () => {
-  const { models } = await import('../src/gearData.js')
-  const { pairingInventory, readPair, selectPair } = await import('../src/lensCompatibility.js')
+test('a temporary display fallback leaves the original pairing restorable', () => {
   const link = new URLSearchParams('view=pairing&model=sony-a7-iv&lens=s70200gm')
   const requested = readPair(link)
   const display = rows => selectPair(pairingInventory(rows), requested.camera, requested.lens)
@@ -408,8 +408,7 @@ test('a temporary display fallback leaves the original pairing restorable', asyn
   assert.equal(display(models).lens.row.id, 's70200gm')
 })
 
-test('every built-in 3D model links to a unique manufacturer page', async () => {
-  const { models } = await import('../src/gearData.js')
+test('every built-in 3D model links to a unique manufacturer page', () => {
   assert.equal(models.length, 31)
   assert.equal(new Set(models.map(m => m.source)).size, models.length)
   for (const model of models) {
@@ -419,9 +418,7 @@ test('every built-in 3D model links to a unique manufacturer page', async () => 
   }
 })
 
-test('DJI transmitter replaces the sample while keeping custom audio records', async () => {
-  const { withStudioGear, modelFor } = await import('../src/gearData.js')
-  const { initialCatalog } = await import('../src/catalog.js')
+test('DJI transmitter replaces the sample while keeping custom audio records', () => {
   const sound = withStudioGear(initialCatalog).devices.filter(d => d.type === 'Sound')
   assert.equal(sound.length, 1)
   assert.equal(modelFor(sound[0]).id, 'dji-mic-mini-2')
@@ -438,8 +435,6 @@ test('DJI transmitter replaces the sample while keeping custom audio records', a
 })
 
 test('the catalogue version identifies the served gear edition and protects stale saves', async t => {
-  const { catalog, change } = await import('./studio.js')
-  const { initialCatalog } = await import('../src/catalog.js')
   const db = await openPostgres(null, 'memory://')
   t.after(() => db.close())
   const first = await catalog(db)
@@ -463,7 +458,6 @@ test('the catalogue version identifies the served gear edition and protects stal
 })
 
 test('an almost-full pre-upgrade catalogue still accepts edits and successive removals', async t => {
-  const { catalog, change } = await import('./studio.js')
   const legacy = { id: 'legacy', type: 'Camera', title: 'Sony α7 IV', text: 'Saved copy' }
   const camera = { ...legacy, id: 'sony-fx6', title: 'Sony FX6' }
   const other = { ...legacy, id: 'second', title: 'Film camera' }
@@ -516,8 +510,7 @@ test('an almost-full pre-upgrade catalogue still accepts edits and successive re
   assert.equal(content.devices.filter(d => d.id === 'dji-mic-mini-2').length, 1)
 })
 
-test('saved device IDs take precedence over the title of another model', async () => {
-  const { modelFor, withStudioGear } = await import('../src/gearData.js')
+test('saved device IDs take precedence over the title of another model', () => {
   const renamed = { id: 'sony-a7-iv', title: 'Sony α7 III', type: 'Camera', text: 'Studio edit' }
   assert.equal(modelFor(renamed).id, renamed.id)
   const { devices } = withStudioGear({ gearEdition: 1, devices: [renamed] })
@@ -525,8 +518,7 @@ test('saved device IDs take precedence over the title of another model', async (
   assert.ok(devices.some(row => row.id === 'sony-a7-iii'))
 })
 
-test('edition-less catalogues retain a customised original camera exactly once', async () => {
-  const { withStudioGear, modelFor } = await import('../src/gearData.js')
+test('edition-less catalogues retain a customised original camera exactly once', () => {
   const custom = { id: 'legacy', title: 'Sony ZV-E10', text: 'Studio camera', type: 'Camera' }
   const upgraded = withStudioGear({ devices: [custom] })
   const matches = upgraded.devices.filter(device => modelFor(device)?.id === 'zve10')
@@ -534,7 +526,6 @@ test('edition-less catalogues retain a customised original camera exactly once',
 })
 
 test('a legacy device edit preserves the override, and current Studio can clear it', async t => {
-  const { catalog, change } = await import('./studio.js')
   const db = await openPostgres(null, 'memory://')
   t.after(() => db.close())
   const id = 'dji-mic-mini-2'
@@ -570,7 +561,6 @@ test('a legacy device edit preserves the override, and current Studio can clear 
 })
 
 test('a rollback that filled the legacy payload still allows incremental recovery', async t => {
-  const { catalog, change } = await import('./studio.js')
   const db = await openPostgres(null, 'memory://')
   t.after(() => db.close())
   const base = { gearEdition: 5, projects: [], pricing: [], devices: [
@@ -611,7 +601,6 @@ test('a rollback that filled the legacy payload still allows incremental recover
 
 test('pre-provisioned Studio starts without ownership and checks gear access', async t => {
   const { PGlite } = await import('@electric-sql/pglite')
-  const { prepareStudio } = await import('./postgres.js')
   const engine = new PGlite('memory://')
   t.after(() => engine.close())
   await prepareStudio(engine)
@@ -635,7 +624,6 @@ test('pre-provisioned Studio starts without ownership and checks gear access', a
 })
 
 test('a database permission rejection discards only the pending upload', async () => {
-  const { catalog, change } = await import('./studio.js')
   const denied = Object.assign(new Error('permission denied'), { code: '42501' })
   const db = {
     readCatalog: async () => undefined,
