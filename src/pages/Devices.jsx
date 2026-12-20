@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { Camera, Aperture, Mic, Sun, Video, Link2 } from 'lucide-react'
 import { deviceUrl, pairingInventory, readPair, selectPair } from '../lensCompatibility'
 import '../pairing.css'
@@ -14,10 +14,23 @@ export default function Devices() {
   const [request, setRequest] = useState(() => readPair(new URLSearchParams(location.search), devices))
   const pair = request && selectPair(pairs, request.camera, request.lens)
   const pairing = !!pair
-  const cameraId = pair?.camera.row.id, lensId = pair?.lens.row.id
+  const fallback = pair && (
+    (request.camera && request.camera !== pair.camera.row.id) ||
+    (request.lens && request.lens !== pair.lens.row.id)
+  )
+
+  // Only an explicit choice changes the saved request. A catalogue refresh
+  // may change what we can display, never the visitor's shareable link.
+  function choosePair({ camera, lens }) {
+    const next = selectPair(pairs, camera, lens)
+    if (!next) return
+    const cameraId = next.camera.row.id, lensId = next.lens.row.id
+    history.replaceState(history.state, '', deviceUrl(location.href, null, cameraId, lensId))
+    setRequest({ camera: cameraId, lens: lensId })
+  }
   function openPair(row) {
     if (pairing) return
-    setRequest(row?.type === 'Lenses' ? { lens: row.id } : { camera: row?.id })
+    choosePair(row?.type === 'Lenses' ? { lens: row.id } : { camera: row?.id })
     if (row) document.querySelector('.gear-head')?.scrollIntoView({ block: 'start' })
   }
   const [selection, set] = useState(() => {
@@ -25,15 +38,6 @@ export default function Devices() {
     return devices.find(row => row.type.toLowerCase() === category)?.type || 'All'
   })
   const filter = pairing ? null : devices.some(row => row.type === selection) ? selection : 'All'
-  useEffect(() => {
-    if (!request) return
-    const href = deviceUrl(location.href, filter, cameraId, lensId)
-    if (href !== location.href) history.replaceState(history.state, '', href)
-    // Keep the last resolved pair through temporary gaps in the catalogue.
-    if (cameraId && (cameraId !== request.camera || lensId !== request.lens)) {
-      setRequest({ camera: cameraId, lens: lensId })
-    }
-  }, [request, filter, cameraId, lensId])
   const [selectedKit, setKit] = useState('All')
   const kits = ['Sony', 'Nikon', 'Canon'].filter(system =>
     devices.some(row => row.type === 'Lenses' && modelFor(row)?.system === system),
@@ -66,7 +70,9 @@ export default function Devices() {
           <Filters
             value={filter}
             onChange={value => {
-              history.replaceState(history.state, '', deviceUrl(location.href, value))
+              if (request || value !== filter) {
+                history.replaceState(history.state, '', deviceUrl(location.href, value))
+              }
               setRequest(null)
               set(value)
               setKit('All')
@@ -81,6 +87,19 @@ export default function Devices() {
             )}
           </Filters>
         </div>
+        {request && !pair && (
+          <p className="pair-notice" role="status">
+            No pair is available right now. Showing the equipment collection.
+          </p>
+        )}
+        {fallback && (
+          <div className="pair-notice">
+            <p role="status">Your requested pair is unavailable. Showing an alternative.</p>
+            <button onClick={() => choosePair({ camera: pair.camera.row.id, lens: pair.lens.row.id })}>
+              Use this pair
+            </button>
+          </div>
+        )}
         {filter === 'Lenses' && kits.length > 0 && (
           <div className="lens-kits" role="group" aria-label="Filter lenses by camera kit">
             <span>Camera kit</span>
@@ -96,7 +115,7 @@ export default function Devices() {
             }
           >
             <Gear key={filter + kit} items={items} kits={pairs}
-              pair={pair} onChoose={setRequest} onPair={openPair} />
+              pair={pair} onChoose={choosePair} onPair={openPair} />
           </React.Suspense>
         )}
         {!devices.length && <p>Contact us to plan your kit.</p>}

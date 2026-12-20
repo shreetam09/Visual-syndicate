@@ -349,6 +349,19 @@ test('pairing links round-trip independently of Studio categories', async () => 
   assert.equal(deviceUrl(link.href, 'All'), 'https://studio.test/devices?ref=test#gear')
 })
 
+test('a temporary display fallback leaves the original pairing restorable', async () => {
+  const { models } = await import('../src/gearData.js')
+  const { pairingInventory, readPair, selectPair } = await import('../src/lensCompatibility.js')
+  const link = new URLSearchParams('view=pairing&model=sony-a7-iv&lens=s70200gm')
+  const requested = readPair(link, models)
+  const display = rows => selectPair(pairingInventory(rows), requested.camera, requested.lens)
+  assert.equal(display([]), null)
+  assert.notEqual(display(models.filter(m => m.id !== 'sony-a7-iv')).camera.row.id, requested.camera)
+  assert.notEqual(display(models.filter(m => m.id !== 's70200gm')).lens.row.id, requested.lens)
+  assert.equal(display(models).camera.row.id, 'sony-a7-iv')
+  assert.equal(display(models).lens.row.id, 's70200gm')
+})
+
 test('every built-in 3D model links to a unique manufacturer page', async () => {
   const { models } = await import('../src/gearData.js')
   assert.equal(models.length, 31)

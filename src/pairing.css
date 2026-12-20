@@ -1,6 +1,19 @@
 .gear-head {
   scroll-margin-top: 100px;
 }
+.pair-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-bottom: 16px;
+}
+.pair-notice button {
+  min-height: 44px;
+  color: var(--gold);
+  font-weight: 700;
+  text-decoration: underline;
+}
 .gear-head .filters .pair-launch,
 .pair-from-item {
   display: inline-flex;

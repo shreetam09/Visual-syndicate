@@ -86,4 +86,6 @@ On the Devices page, `src/GearStage.jsx` handles the viewer controls. `src/gearM
 
 Open `/devices?view=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay. A Studio category named Pairing keeps its own `/devices?category=pairing` link.
 
+If a selected model leaves the catalogue, the viewer keeps the original link and shows an available alternative when possible. Choose **Use this pair** to save the alternative in the URL.
+
 Pairings illustrate physical fit. Check sensor coverage, recording modes and firmware separately. The Nikon F and Canon EF lenses in the catalogue require adapters. See [Nikon FTZ](https://www.nikonusa.com/p/ftz-ii-mount-adapter/4306/overview), [Tamron A032 firmware](https://www.tamron.com/global/consumer/support/download/firmware/a032/nikon_f/) and [Canon EF–EOS R](https://www.usa.canon.com/shop/lenses/lens-accessories/p/mount-adapter-ef-eos-r).
