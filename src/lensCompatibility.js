@@ -16,20 +16,37 @@ export function readPair(query, devices) {
   return { camera: query.get('model'), lens: query.get('lens') }
 }
 
-export function deviceUrl(href, category, camera, lens) {
+export function readCategory(query, devices) {
+  const category = query.get('category')
+  if (!category) return 'All'
+  if (devices.some(row => row.type === category)) return category
+  return devices.find(row => row.type.toLowerCase() === category.toLowerCase())?.type || 'All'
+}
+
+export function pairUrl(href, camera, lens) {
   const url = new URL(href)
   const query = url.searchParams
-  if (camera && lens) {
-    query.delete('category')
-    query.set('view', 'pairing')
-    query.set('model', camera)
-    query.set('lens', lens)
-  } else {
-    query.delete('view')
-    query.delete('model')
-    query.delete('lens')
-    if (category === 'All') query.delete('category')
-    else query.set('category', category.toLowerCase())
+  query.delete('category')
+  query.set('view', 'pairing')
+  query.set('model', camera)
+  query.set('lens', lens)
+  return url.href
+}
+
+export function deviceUrl(href, category, devices) {
+  const url = new URL(href)
+  const query = url.searchParams
+  const id = query.get('model')
+  const keepModel = !readPair(query, devices) && devices.some(row =>
+    row.id === id && (category === 'All' || row.type === category) && modelFor(row))
+  if (query.get('view') === 'pairing') query.delete('view')
+  if (!keepModel) query.delete('model')
+  query.delete('lens')
+  if (category === 'All') query.delete('category')
+  else {
+    const lower = category.toLowerCase()
+    const ambiguous = devices.some(row => row.type !== category && row.type.toLowerCase() === lower)
+    query.set('category', ambiguous ? category : lower)
   }
   return url.href
 }

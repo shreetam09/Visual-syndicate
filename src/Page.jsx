@@ -62,7 +62,7 @@ export function Page({ label, first, last, children, description }) {
   )
 }
 
-export function Filters({ value, onChange, items, children }) {
+export function Filters({ value, onChange, items, children, runTransition = transition }) {
   return (
     <div className="filters">
       {children}
@@ -70,13 +70,7 @@ export function Filters({ value, onChange, items, children }) {
         <button
           key={s}
           aria-pressed={value === s}
-          onClick={event => {
-            // A view transition can run after Back/Forward has changed the page.
-            const button = event.currentTarget, href = location.href
-            transition(() => {
-              if (button.isConnected && location.href === href) onChange(s)
-            })
-          }}
+          onClick={() => runTransition(() => onChange(s))}
         >
           {s}
         </button>

@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Camera, Aperture, Mic, Sun, Video, Link2 } from 'lucide-react'
-import { deviceUrl, pairingInventory, readPair, selectPair } from '../lensCompatibility'
+import { deviceUrl, pairingInventory, pairUrl, readCategory, readPair, selectPair } from '../lensCompatibility'
+import { transition } from '../motion'
 import '../pairing.css'
 import SpecsLink from '../SpecsLink'
 import { modelFor } from '../gearData'
@@ -10,6 +11,23 @@ const Gear = React.lazy(() => import('../Gear'))
 
 export default function Devices() {
   const { devices } = useCatalog()
+  // Only the most recent filter action on this visit may replace history.
+  // View transition callbacks can arrive out of order, even after navigation.
+  const filterAction = useRef(0)
+  useLayoutEffect(() => {
+    const invalidate = () => { filterAction.current++ }
+    window.addEventListener('popstate', invalidate)
+    return () => {
+      invalidate()
+      window.removeEventListener('popstate', invalidate)
+    }
+  }, [])
+  function changeCategory(update) {
+    const action = ++filterAction.current
+    transition(() => {
+      if (action === filterAction.current) update()
+    })
+  }
   const pairs = pairingInventory(devices)
   const [request, setRequest] = useState(() => readPair(new URLSearchParams(location.search), devices))
   const pair = request && selectPair(pairs, request.camera, request.lens)
@@ -22,21 +40,22 @@ export default function Devices() {
   // Only an explicit choice changes the saved request. A catalogue refresh
   // may change what we can display, never the visitor's shareable link.
   function choosePair({ camera, lens }) {
+    filterAction.current++
     const next = selectPair(pairs, camera, lens)
     if (!next) return
     const cameraId = next.camera.row.id, lensId = next.lens.row.id
-    history.replaceState(history.state, '', deviceUrl(location.href, null, cameraId, lensId))
+    history.replaceState(history.state, '', pairUrl(location.href, cameraId, lensId))
     setRequest({ camera: cameraId, lens: lensId })
   }
   function openPair(row) {
-    if (pairing) return
+    if (pairing) {
+      filterAction.current++
+      return
+    }
     choosePair(row?.type === 'Lenses' ? { lens: row.id } : { camera: row?.id })
     if (row) document.querySelector('.gear-head')?.scrollIntoView({ block: 'start' })
   }
-  const [selection, set] = useState(() => {
-    const category = new URLSearchParams(location.search).get('category')
-    return devices.find(row => row.type.toLowerCase() === category)?.type || 'All'
-  })
+  const [selection, set] = useState(() => readCategory(new URLSearchParams(location.search), devices))
   const filter = pairing ? null : devices.some(row => row.type === selection) ? selection : 'All'
   const [selectedKit, setKit] = useState('All')
   const kits = ['Sony', 'Nikon', 'Canon'].filter(system =>
@@ -69,9 +88,10 @@ export default function Devices() {
           </div>
           <Filters
             value={filter}
+            runTransition={changeCategory}
             onChange={value => {
               if (request || value !== filter) {
-                history.replaceState(history.state, '', deviceUrl(location.href, value))
+                history.replaceState(history.state, '', deviceUrl(location.href, value, devices))
               }
               setRequest(null)
               set(value)

@@ -333,20 +333,33 @@ test('pairing honours Studio edits, removals and stale selections', async () => 
 })
 
 test('pairing links round-trip independently of Studio categories', async () => {
-  const { readPair, deviceUrl } = await import('../src/lensCompatibility.js')
+  const { readPair, deviceUrl, pairUrl } = await import('../src/lensCompatibility.js')
   const devices = [{ type: 'Pairing' }]
   const legacy = new URL('https://studio.test/devices?category=pairing&ref=test#gear')
   assert.equal(readPair(legacy.searchParams, devices), null)
   assert.deepEqual(readPair(legacy.searchParams, []), { camera: null, lens: null })
 
-  const link = new URL(deviceUrl(legacy.href, null, 'body 1', 'lens+2'))
+  const link = new URL(pairUrl(legacy.href, 'body 1', 'lens+2'))
   assert.equal(link.searchParams.get('view'), 'pairing')
   assert.equal(link.searchParams.has('category'), false)
   assert.deepEqual(readPair(link.searchParams, devices), { camera: 'body 1', lens: 'lens+2' })
-  const category = new URL(deviceUrl(link.href, 'Pairing'))
+  const category = new URL(deviceUrl(link.href, 'Pairing', devices))
   assert.equal(readPair(category.searchParams, devices), null)
   assert.equal(category.searchParams.get('category'), 'pairing')
-  assert.equal(deviceUrl(link.href, 'All'), 'https://studio.test/devices?ref=test#gear')
+  assert.equal(deviceUrl(link.href, 'All', devices), 'https://studio.test/devices?ref=test#gear')
+})
+
+test('category links preserve eligible models and distinguish exact Studio labels', async () => {
+  const { readCategory, deviceUrl } = await import('../src/lensCompatibility.js')
+  const devices = [{ id: 'nikon-z6-ii', type: 'Camera' }, { type: 'Audio' }, { type: 'audio' }]
+  const link = 'https://studio.test/devices?category=camera&model=nikon-z6-ii'
+  assert.equal(readCategory(new URL(link).searchParams, devices), 'Camera')
+  assert.equal(deviceUrl(link, 'All', devices), 'https://studio.test/devices?model=nikon-z6-ii')
+  for (const type of ['Audio', 'audio']) {
+    const query = new URL(deviceUrl(link, type, devices)).searchParams
+    assert.equal(readCategory(query, devices), type)
+    assert.equal(query.has('model'), false)
+  }
 })
 
 test('a temporary display fallback leaves the original pairing restorable', async () => {
