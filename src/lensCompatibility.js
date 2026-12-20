@@ -7,11 +7,9 @@ const adapterFor = {
 }
 const defaults = { Sony: 's2470gm', Nikon: 'n2470f28', Canon: 'c50' }
 
-// Older preview links used category=pairing. A published category with that
-// name takes precedence, so Studio can still use any existing category URL.
-export function readPair(query, devices) {
-  const legacy = query.get('category') === 'pairing' &&
-    !devices.some(row => row.type.toLowerCase() === 'pairing')
+// Preview links included a lens. Never infer the view from current inventory.
+export function readPair(query) {
+  const legacy = query.get('category') === 'pairing' && query.get('lens')
   if (query.get('view') !== 'pairing' && !legacy) return null
   return { camera: query.get('model'), lens: query.get('lens') }
 }
@@ -39,8 +37,8 @@ export function deviceUrl(href, category, devices) {
   const url = new URL(href)
   const query = url.searchParams
   const id = query.get('model')
-  // The collection temporarily falls back while a filter hides this model.
-  const keepModel = !readPair(query, devices) && devices.some(row => row.id === id && modelFor(row))
+  // A filter or title edit can hide the model without removing its Studio row.
+  const keepModel = !readPair(query) && devices.some(row => row.id === id)
   if (query.get('view') === 'pairing') query.delete('view')
   if (!keepModel) query.delete('model')
   query.delete('lens')

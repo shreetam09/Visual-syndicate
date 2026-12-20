@@ -336,15 +336,18 @@ test('pairing links round-trip independently of Studio categories', async () => 
   const { readPair, deviceUrl, pairUrl } = await import('../src/lensCompatibility.js')
   const devices = [{ type: 'Pairing' }]
   const legacy = new URL('https://studio.test/devices?category=pairing&ref=test#gear')
-  assert.equal(readPair(legacy.searchParams, devices), null)
-  assert.deepEqual(readPair(legacy.searchParams, []), { camera: null, lens: null })
+  assert.equal(readPair(legacy.searchParams), null)
+  legacy.searchParams.set('model', 'body')
+  assert.equal(readPair(legacy.searchParams), null)
+  legacy.searchParams.set('lens', 'zoom')
+  assert.deepEqual(readPair(legacy.searchParams), { camera: 'body', lens: 'zoom' })
 
   const link = new URL(pairUrl(legacy.href, 'body 1', 'lens+2'))
   assert.equal(link.searchParams.get('view'), 'pairing')
   assert.equal(link.searchParams.has('category'), false)
-  assert.deepEqual(readPair(link.searchParams, devices), { camera: 'body 1', lens: 'lens+2' })
+  assert.deepEqual(readPair(link.searchParams), { camera: 'body 1', lens: 'lens+2' })
   const category = new URL(deviceUrl(link.href, 'Pairing', devices))
-  assert.equal(readPair(category.searchParams, devices), null)
+  assert.equal(readPair(category.searchParams), null)
   assert.equal(category.searchParams.get('category'), 'pairing')
   assert.equal(deviceUrl(link.href, 'All', devices), 'https://studio.test/devices?ref=test#gear')
 })
@@ -372,11 +375,18 @@ test('category transitions drop removed models and clear exact labels in pairing
   assert.equal(new URL(pairUrl(link, 'body', 'lens')).searchParams.has('exactCategory'), false)
 })
 
+test('an unrecognized Studio title keeps its standalone selection while the row exists', async () => {
+  const { deviceUrl } = await import('../src/lensCompatibility.js')
+  const devices = [{ id: 'custom', type: 'Camera', title: 'Under revision' }]
+  const link = 'https://studio.test/devices?category=camera&model=custom'
+  assert.equal(deviceUrl(link, 'All', devices), 'https://studio.test/devices?model=custom')
+})
+
 test('a temporary display fallback leaves the original pairing restorable', async () => {
   const { models } = await import('../src/gearData.js')
   const { pairingInventory, readPair, selectPair } = await import('../src/lensCompatibility.js')
   const link = new URLSearchParams('view=pairing&model=sony-a7-iv&lens=s70200gm')
-  const requested = readPair(link, models)
+  const requested = readPair(link)
   const display = rows => selectPair(pairingInventory(rows), requested.camera, requested.lens)
   assert.equal(display([]), null)
   assert.notEqual(display(models.filter(m => m.id !== 'sony-a7-iv')).camera.row.id, requested.camera)

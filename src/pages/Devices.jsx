@@ -31,7 +31,7 @@ export default function Devices({ replaceUrl }) {
     })
   }
   const pairs = pairingInventory(devices)
-  const [request, setRequest] = useState(() => readPair(new URLSearchParams(location.search), devices))
+  const [request, setRequest] = useState(() => readPair(new URLSearchParams(location.search)))
   const pair = request && selectPair(pairs, request.camera, request.lens)
   const pairing = !!pair
   const fallback = pair && (
