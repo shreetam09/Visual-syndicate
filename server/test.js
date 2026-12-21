@@ -512,6 +512,15 @@ test('an almost-full pre-upgrade catalogue still accepts edits and successive re
     }), db, {}, kind)
   }
   assert.equal((await write('PUT', '0000', { ...member, name: 'Editor' })).status, 200)
+  // The previous web client can still edit through the edition 6 API after a
+  // client rollback. An unrelated update must retain the overflow devices.
+  const before = await catalog(db)
+  assert.equal(before.content.gearEdition, 6)
+  assert.ok(JSON.parse((await db.readCatalog()).gear).overflow.some(d => d.id === 'dji-air-3'))
+  assert.equal((await write('PUT', '0000', { ...member, name: 'Editor', role: 'Artist' })).status, 200)
+  const after = await catalog(db)
+  assert.equal(after.content.team[0].role, 'Artist')
+  assert.deepEqual(after.content.devices, before.content.devices)
   const previous = await db.readCatalog()
   assert.ok(Buffer.byteLength(previous.payload) <= limit)
   assert.equal((await write('POST', null, { ...member, text: '音'.repeat(1500) })).status, 413)

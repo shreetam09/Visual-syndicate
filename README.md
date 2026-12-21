@@ -77,7 +77,17 @@ For a public deployment create a PostgreSQL database and set DATABASE_URL in you
 
 For a restricted runtime role, have the database owner provision the tables and the `enquiries_created` index from `server/schema.sql` before startup. On an existing installation the table owner must also run `ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text` once. Grant the runtime role schema usage, SELECT and INSERT on `enquiries`, and SELECT, INSERT and UPDATE on `studio`, including `gear` for column-specific grants. With those objects in place startup skips schema changes and checks all three permissions on `studio.gear`. Verify a catalogue read and a disposable Studio edit with the runtime role on staging before switching traffic.
 
-Include the column in backups and keep it during a rollback. It stores specification links and, when the main catalogue would exceed 1,500,000 bytes, the additional built-in equipment. Older releases cannot display those separately stored items or links. They reappear when the current release resumes. Reload open Studio tabs after changing versions.
+Include `studio.gear` in backups. It holds specification links and additional built-in equipment when the main catalogue would exceed 1,500,000 bytes.
+
+### Rolling back the Devices update
+
+After Studio saves a catalogue with gear edition 6, keep the edition 6 API and its source dependencies available. The edition 5 server can read these records but may reject edits with HTTP 413 near the storage limit because it counts the 16 new devices against the main payload.
+
+1. Back up PostgreSQL and uploads together. Build the previous web client in a separate checkout.
+2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the edition 6 Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer lacks the new 3D illustrations.
+3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
+
+If a full rollback has already blocked edits, restore the edition 6 API with its matching source files and reload Studio. This recovers write access without deleting equipment or restoring an older catalogue.
 
 ## Artwork and motion
 

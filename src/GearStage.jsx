@@ -153,7 +153,12 @@ export function Stage({ model, title, pair }) {
         }
         track.seek(position)
         spread = mount.separation
-      } else if ((kit || model.view) && !reducedMotion.matches) {
+      } else if (reducedMotion.matches) {
+        // Restart any later easing from the settled pose, even after a mid-flight toggle.
+        spread = goal
+        from = goal
+        elapsed = 0
+      } else if (kit || model.view) {
         // Ease the components apart as a unit, including a reversal mid-motion.
         const duration = Math.max(1, 620 * Math.abs(goal - from))
         elapsed += dt
