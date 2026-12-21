@@ -87,7 +87,22 @@ After Studio saves a catalogue with gear edition 6, keep the edition 6 API and i
 2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the edition 6 Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer lacks the new 3D illustrations.
 3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
 
-If a full rollback has already blocked edits, restore the edition 6 API with its matching source files and reload Studio. This recovers write access without deleting equipment or restoring an older catalogue.
+#### If the server must also return to edition 5
+
+Use the compatibility patch in a clean checkout of the previous release (`f1bae97`). It gives the older writer the exact default storage allowances for the 16 new devices. It keeps the existing limit on user content and leaves edition 5 catalogues at edition 5.
+
+Set `release` to the local path of a separate checkout of this edition 6 release. From the clean edition 5 checkout, run
+
+```sh
+git apply --check "$release/scripts/edition-5-writer.patch"
+cp "$release/src/equipment.js" src/equipment.js
+git apply "$release/scripts/edition-5-writer.patch"
+npm ci
+npm test
+npm run build
+```
+
+Stop if the patch check fails. Include both the patched `server/studio.js` and `src/equipment.js` in the rollback build. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the edition 6 API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
 
 ## Artwork and motion
 

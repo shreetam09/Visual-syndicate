@@ -1,0 +1,18 @@
+diff --git a/server/studio.js b/server/studio.js
+--- a/server/studio.js
++++ b/server/studio.js
+@@ -1,2 +1,3 @@
+ import { withStudioGear } from '../src/gearData.js'
++import { equipment } from '../src/equipment.js'
+ import { initialCatalog, profileUrl } from '../src/catalog.js'
+@@ -51,5 +52,9 @@
+ const limit = 1500000
+ const byteSize = record => Buffer.byteLength(JSON.stringify(record))
++// Retain the edition 6 storage allowance without upgrading edition 5 catalogues.
++const additionalSeeds = equipment.map(({ id, title, text, type }) =>
++  ({ id, title, text, type, sample: false }))
+ const seedSizes = new Map(
+-  withStudioGear({ gearEdition: 1, devices: [] }).devices.map(d => [d.id, byteSize(d)]),
++  withStudioGear({ gearEdition: 1, devices: [] }).devices
++    .concat(additionalSeeds).map(d => [d.id, byteSize(d)]),
+ )

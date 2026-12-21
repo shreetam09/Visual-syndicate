@@ -106,7 +106,8 @@ export function Stage({ model, title, pair }) {
       scale = 1,
       goal = spread,
       goalScale = 1
-    let auto = false,
+    let wasReduced = reducedMotion.matches,
+      auto = false,
       enter = !reducedMotion.matches && !pair,
       drag = null,
       visible = true,
@@ -132,9 +133,14 @@ export function Stage({ model, title, pair }) {
     function draw(t) {
       const dt = last ? Math.min(64, t - last) : 16
       last = t
-      const ease = reducedMotion.matches ? 1 : 1 - Math.exp(-dt / 108)
+      // Check the preference before advancing a running spin. An explicit
+      // press of Spin while already in reduced motion remains user controlled.
+      const reduce = reducedMotion.matches
+      if (reduce && !wasReduced && auto) stop()
+      wasReduced = reduce
+      const ease = reduce ? 1 : 1 - Math.exp(-dt / 108)
       if (enter) {
-        yaw += -yaw * ease * 0.67
+        yaw = reduce ? 0 : yaw * (1 - ease * .67)
         if (Math.abs(yaw) < 0.003) {
           yaw = 0
           enter = false
@@ -142,7 +148,7 @@ export function Stage({ model, title, pair }) {
       }
       if (auto) yaw += 0.00046 * dt
       if (track) {
-        if (reducedMotion.matches) {
+        if (reduce) {
           replay = false
           position = goal * track.duration
         } else if (goal || replay) {
@@ -153,7 +159,7 @@ export function Stage({ model, title, pair }) {
         }
         track.seek(position)
         spread = mount.separation
-      } else if (reducedMotion.matches) {
+      } else if (reduce) {
         // Restart any later easing from the settled pose, even after a mid-flight toggle.
         spread = goal
         from = goal
@@ -271,7 +277,11 @@ export function Stage({ model, title, pair }) {
       schedule()
     })
     observer.observe(el)
-    reducedMotion.addEventListener('change', schedule)
+    function onMotionChange(event) {
+      if (event.matches && auto) stop()
+      schedule()
+    }
+    reducedMotion.addEventListener('change', onMotionChange)
     schedule()
     return () => {
       cancelAnimationFrame(frame)
@@ -279,7 +289,7 @@ export function Stage({ model, title, pair }) {
       if (!manual) release()
       sizing.disconnect()
       observer.disconnect()
-      reducedMotion.removeEventListener('change', schedule)
+      reducedMotion.removeEventListener('change', onMotionChange)
     }
   }, [model.id, micOnly, pair?.lens.model.id])
   const act = (method, ...args) => controls.current?.[method](...args)
