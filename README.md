@@ -30,7 +30,7 @@ Start with the feature in the table. All paths are relative to `src/`.
 | 3D collection, controls and rendering | `Gear.jsx`, `GearStage.jsx`, `gearMeshes.js` and `turntable.js` |
 | Lens pairing, mount rules and assembly | `Pairing.jsx`, `lensCompatibility.js`, `meshes/assembly.js` and `pairing.css` |
 | Cameras, lenses and the DJI microphone kit | `meshes/cameras.js`, `meshes/lenses.js` and `meshes/microphone.js` |
-| Microphones, lights, flashes and drones | `meshes/audio.js`, `meshes/lighting.js`, `meshes/flashes.js` and `meshes/drones.js` |
+| Microphones, lights, flashes, drones and gimbals | `meshes/audio.js`, `meshes/lighting.js`, `meshes/flashes.js`, `meshes/drones.js` and `meshes/gimbal.js` |
 | Shared geometry, displays and exploded views | `meshes/primitives.js` and `meshes/parts.js` |
 | Equipment descriptions and specifications | `gearData.js`, `lenses.js` and `equipment.js` |
 | Studio access, inbox and collections | `Admin.jsx` |
@@ -81,17 +81,17 @@ Include `studio.gear` in backups. It holds specification links and additional bu
 
 ### Rolling back the Devices update
 
-After Studio saves a catalogue with gear edition 6, keep the edition 6 API and its source dependencies available. The edition 5 server can read these records but may reject edits with HTTP 413 near the storage limit because it counts the 16 new devices against the main payload.
+After Studio saves a catalogue with gear edition 7, keep the matching API and its source dependencies available. Earlier servers can read the records but may reject edits with HTTP 413 near the storage limit because they count newer devices against the main payload.
 
 1. Back up PostgreSQL and uploads together. Build the previous web client in a separate checkout.
-2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the edition 6 Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer lacks the new 3D illustrations.
+2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the current Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer lacks the RS 4 illustration.
 3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
 
 #### If the server must also return to edition 5
 
-Use the compatibility patch in a clean checkout of the previous release (`f1bae97`). It gives the older writer the exact default storage allowances for the 16 new devices. It keeps the existing limit on user content and leaves edition 5 catalogues at edition 5.
+Use the compatibility patch in a clean checkout of the edition 5 release (`f1bae97`). It gives the older writer the default storage allowances for the 17 new devices. It keeps the existing limit on user content and leaves edition 5 catalogues at edition 5.
 
-Set `release` to the local path of a separate checkout of this edition 6 release. From the clean edition 5 checkout, run
+Set `release` to the local path of a separate checkout of this edition 7 release. From the clean edition 5 checkout, run
 
 ```sh
 git apply --check "$release/scripts/edition-5-writer.patch"
@@ -102,7 +102,7 @@ npm test
 npm run build
 ```
 
-Stop if the patch check fails. Include both the patched `server/studio.js` and `src/equipment.js` in the rollback build. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the edition 6 API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
+Stop if the patch check fails. Include both the patched `server/studio.js` and `src/equipment.js` in the rollback build. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the current API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
 
 ## Artwork and motion
 
@@ -112,7 +112,7 @@ The first run uses seed data from src/catalog.js. After the first edit the datab
 
 On the Devices page, `src/GearStage.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
 
-Choose **Sound**, **Lighting** or **Drones** and select a thumbnail. Use **Exploded view** to separate the illustrated parts and **Reassemble** to put them back together. Drag or press the arrow keys to rotate. Press Home while the canvas has focus to reset the view. A direct link such as `/devices?category=Drones&model=dji-air-3` opens a specific model.
+Choose **Motion**, **Sound**, **Lighting** or **Drones** and select a thumbnail. Use **Exploded view** to separate the illustrated parts and **Reassemble** to put them back together. Drag or press the arrow keys to rotate. Press Home while the canvas has focus to reset the view. The link `/devices?category=Motion&model=dji-rs-4` opens the DJI RS 4 gimbal.
 
 Open `/devices?view=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay.
 

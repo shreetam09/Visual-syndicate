@@ -409,7 +409,7 @@ test('a temporary display fallback leaves the original pairing restorable', () =
 })
 
 test('each 3D model links to a distinct product, manufacturer range or manual', () => {
-  assert.equal(models.length, 47)
+  assert.equal(models.length, 48)
   assert.equal(new Set(models.map(m => m.id)).size, models.length)
   assert.equal(new Set(models.map(m => m.source)).size, models.length)
   for (const model of models) {
@@ -442,11 +442,11 @@ test('DJI transmitter replaces the sample while keeping custom audio records', (
   assert.deepEqual(upgraded.devices, [existing, ...additions])
 })
 
-test('edition 6 adds 16 models once, preserving custom entries and earlier deletions', () => {
+test('edition 5 gains all 17 newer models once, preserving custom entries and earlier deletions', () => {
   const { devices, gearEdition } = withStudioGear({ gearEdition: 5, devices: [] })
-  assert.equal(gearEdition, 6)
-  assert.equal(devices.length, 16)
-  for (const [type, count] of [['Sound', 3], ['Lighting', 11], ['Drones', 2]]) {
+  assert.equal(gearEdition, 7)
+  assert.equal(devices.length, 17)
+  for (const [type, count] of [['Sound', 3], ['Lighting', 11], ['Drones', 2], ['Motion', 1]]) {
     assert.equal(devices.filter(row => row.type === type).length, count)
   }
   for (const row of devices) {
@@ -459,9 +459,21 @@ test('edition 6 adds 16 models once, preserving custom entries and earlier delet
   const saved = withStudioGear({ gearEdition: 5, devices: [mic, light] })
   assert.deepEqual(saved.devices.slice(0, 2), [mic, light])
   assert.deepEqual(new Set(saved.devices.map(row => modelFor(row).id)), new Set(devices.map(row => row.id)))
-  assert.equal(saved.devices.length, 16)
+  assert.equal(saved.devices.length, 17)
   saved.devices = saved.devices.filter(row => row.id !== 'dji-mini-3')
-  assert.equal(withStudioGear(saved).devices.length, 15)
+  assert.equal(withStudioGear(saved).devices.length, 16)
+})
+
+test('edition 6 replaces only the untouched gimbal sample and respects Ronin edits', () => {
+  const upgrade = devices => withStudioGear({ gearEdition: 6, devices })
+  const sample = initialCatalog.devices.find(row => row.id === 'gear-3')
+  const updated = upgrade([sample])
+  assert.deepEqual(updated.devices.map(row => row.id), ['dji-rs-4'])
+  const custom = { ...sample, text: 'Our spare gimbal' }
+  const ronin = { ...updated.devices[0], id: 'studio-rs', title: 'DJI Ronin 4', text: 'Studio notes' }
+  assert.deepEqual(upgrade([custom, ronin]).devices, [custom, ronin])
+  assert.deepEqual(upgrade([sample, ronin]).devices, [ronin])
+  assert.deepEqual(withStudioGear({ ...updated, devices: [] }).devices, [])
 })
 
 test('the catalogue version identifies the served gear edition and protects stale saves', async t => {
@@ -512,10 +524,10 @@ test('an almost-full pre-upgrade catalogue still accepts edits and successive re
     }), db, {}, kind)
   }
   assert.equal((await write('PUT', '0000', { ...member, name: 'Editor' })).status, 200)
-  // The previous web client can still edit through the edition 6 API after a
+  // The previous web client can still edit through the current API after a
   // client rollback. An unrelated update must retain the overflow devices.
   const before = await catalog(db)
-  assert.equal(before.content.gearEdition, 6)
+  assert.equal(before.content.gearEdition, 7)
   assert.ok(JSON.parse((await db.readCatalog()).gear).overflow.some(d => d.id === 'dji-air-3'))
   assert.equal((await write('PUT', '0000', { ...member, name: 'Editor', role: 'Artist' })).status, 200)
   const after = await catalog(db)

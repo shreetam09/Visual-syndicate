@@ -1,4 +1,15 @@
-// Studio edition 6. The viewing angles are in radians, from the front of the model.
+// Angles are in radians. Set the introduction edition for new Studio models.
+const motion = [
+  {
+    id: 'dji-rs-4', brand: 'DJI', label: 'RS 4', family: 'Ronin · Three-axis gimbal', edition: 7,
+    aliases: ['DJI Ronin 4', 'DJI Ronin RS 4', 'Ronin RS 4', 'Ronin 4', 'DGI Ronin 4'],
+    text: 'Follow a couple down the aisle or move around a product while keeping the horizon level. The RS 4 steadies the camera as you walk and switches between horizontal and vertical shooting.',
+    specs: [['Tested payload', '3 kg'], ['Stabilisation', 'Pan, tilt and roll'], ['Touchscreen', '1.8-inch OLED']],
+    source: 'https://www.dji.com/rs-4/specs',
+    view: [-.83, .39],
+  },
+]
+
 const sound = [
   {
     id: 'digitek-dwm-101', brand: 'Digitek', label: 'DWM-101', family: 'Wireless microphone',
@@ -118,7 +129,7 @@ const drones = [
   },
 ]
 
-export const equipment = Object.entries({ Sound: sound, Lighting: lighting, Drones: drones })
+export const equipment = Object.entries({ Sound: sound, Lighting: lighting, Drones: drones, Motion: motion })
   .flatMap(([type, entries]) => entries.map(item => ({
-    ...item, type, title: item.brand + ' ' + item.label,
+    edition: 6, ...item, type, title: item.brand + ' ' + item.label,
   })))

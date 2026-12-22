@@ -6,8 +6,10 @@ import { buildWireless, buildVideoMic } from './meshes/audio'
 import { buildStudioLight, buildWand } from './meshes/lighting'
 import { buildSpeedlight, buildPocketFlash } from './meshes/flashes'
 import { buildDrone } from './meshes/drones'
+import { buildGimbal } from './meshes/gimbal'
 
 const builders = {
+  'dji-rs-4': buildGimbal,
   'digitek-dwm-101': buildWireless,
   'rode-videomic-go-ii': buildVideoMic,
   'comica-cvm-wm300': buildWireless,

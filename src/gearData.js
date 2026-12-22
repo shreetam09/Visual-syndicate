@@ -239,10 +239,21 @@ function upgradeLegacyGear(content) {
 
 export function withStudioGear(content) {
   const current = upgradeLegacyGear(content)
-  if (current.gearEdition >= 6) return current
+  if (current.gearEdition >= 7) return current
   const present = new Set(current.devices.map(row => modelFor(row)?.id))
+  const devices = [...current.devices]
+  const sample = devices.findIndex(row =>
+    row.id === 'gear-3' && row.sample && row.type === 'Motion' && row.title === 'Three-axis gimbal' &&
+    !row.image && !row.specUrl &&
+    row.text === 'A gimbal steadies the camera as the operator walks. Use it for smooth venue tours, tracking shots or a slow move around a product.',
+  )
+  if (sample >= 0) devices.splice(sample, 1)
   const additions = equipment
-    .filter(model => !present.has(model.id))
+    .filter(model => model.edition > current.gearEdition && !present.has(model.id))
     .map(({ id, title, text, type }) => ({ id, title, text, type, sample: false }))
-  return { ...current, gearEdition: 6, devices: [...current.devices, ...additions] }
+  for (const row of additions) {
+    if (sample >= 0 && row.id === 'dji-rs-4') devices.splice(sample, 0, row)
+    else devices.push(row)
+  }
+  return { ...current, gearEdition: 7, devices }
 }
