@@ -1,6 +1,6 @@
 import React from 'react'
 import { ExternalLink } from 'lucide-react'
-import { profileUrl } from './catalog.js'
+import { profileUrl } from './catalogFields.js'
 
 export default function SpecsLink({ device, model, children }) {
   const custom = profileUrl('portfolio', device.specUrl)
@@ -10,7 +10,7 @@ export default function SpecsLink({ device, model, children }) {
     ? (children || 'Specifications') + ' · ' + new URL(custom).host
     : model?.id === 'canon-r6-v'
       ? 'Canon EOS R6 V specifications'
-      : children || 'Manufacturer specifications'
+      : model?.sourceLabel || children || 'Manufacturer specifications'
   const japanese = href.startsWith('https://www.sony.jp/')
   return (
     <a

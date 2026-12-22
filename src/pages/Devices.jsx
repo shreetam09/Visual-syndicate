@@ -1,6 +1,6 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
-import { Camera, Aperture, Mic, Sun, Video, Link2 } from 'lucide-react'
-import { deviceUrl, pairingInventory, pairUrl, readCategory, readPair, selectPair } from '../lensCompatibility'
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Camera, Aperture, Mic, Sun, Video, Link2, Drone } from 'lucide-react'
+import { deviceUrl, lensSystems, pairingInventory, pairUrl, readCategory, readPair, selectPair } from '../lensCompatibility'
 import { transition } from '../motion'
 import '../pairing.css'
 import SpecsLink from '../SpecsLink'
@@ -8,6 +8,7 @@ import { modelFor } from '../gearData'
 import { useCatalog, Eyebrow, Filters, Invite } from '../Page'
 
 const Gear = React.lazy(() => import('../Gear'))
+const icons = { Camera, Lenses: Aperture, Motion: Video, Lighting: Sun, Sound: Mic, Drones: Drone }
 
 export default function Devices({ replaceUrl }) {
   const { devices } = useCatalog()
@@ -30,7 +31,7 @@ export default function Devices({ replaceUrl }) {
       if (action === filterAction.current) update()
     })
   }
-  const pairs = pairingInventory(devices)
+  const pairs = useMemo(() => pairingInventory(devices), [devices])
   const [request, setRequest] = useState(() => readPair(new URLSearchParams(location.search)))
   const pair = request && selectPair(pairs, request.camera, request.lens)
   const pairing = !!pair
@@ -67,24 +68,20 @@ export default function Devices({ replaceUrl }) {
   const [selection, set] = useState(() => readCategory(new URLSearchParams(location.search), devices))
   const filter = pairing ? null : devices.some(row => row.type === selection) ? selection : 'All'
   const [selectedKit, setKit] = useState('All')
-  const kits = ['Sony', 'Nikon', 'Canon'].filter(system =>
+  const kits = lensSystems.filter(system =>
     devices.some(row => row.type === 'Lenses' && modelFor(row)?.system === system),
   )
   const kit = kits.includes(selectedKit) ? selectedKit : 'All'
-  const icons = {
-    Camera,
-    Lenses: Aperture,
-    Motion: Video,
-    Lighting: Sun,
-    Sound: Mic,
+  const items = [], other = []
+  if (!pairing) {
+    for (const row of devices) {
+      if (filter !== 'All' && row.type !== filter) continue
+      const model = modelFor(row)
+      if (filter === 'Lenses' && kit !== 'All' && model?.system !== kit) continue
+      if (model) items.push({ row, model })
+      else other.push(row)
+    }
   }
-  const filtered = pairing ? [] : devices.filter(row => {
-    if (filter === 'All') return true
-    if (row.type !== filter) return false
-    return filter !== 'Lenses' || kit === 'All' || modelFor(row)?.system === kit
-  })
-  const items = filtered.filter(modelFor),
-    other = filtered.filter((d) => !modelFor(d))
   return (
     <>
       <section className="wrap gear-page">

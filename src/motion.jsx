@@ -2,10 +2,10 @@ import React, { useEffect, useLayoutEffect, useRef } from 'react'
 import { animate, createTimeline, stagger } from 'animejs'
 import { flushSync } from 'react-dom'
 
-const reduced = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
 export function transition(update) {
-  if (reduced() || !document.startViewTransition) return update()
+  if (reducedMotion.matches || !document.startViewTransition) return update()
   document.startViewTransition(() => flushSync(update))
 }
 
@@ -15,7 +15,6 @@ export function Star() {
   useEffect(() => {
     const el = ref.current,
       ctx = el.getContext('2d')
-    const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const ring = [
       [0, -1],
       [0.131, -0.19],
@@ -40,7 +39,7 @@ export function Star() {
     let frame,
       visible = true
     function draw(t) {
-      const a = motion.matches ? 0 : t * 0.00072
+      const a = reducedMotion.matches ? 0 : t * 0.00072
       const turn =
         Math.sin(a) * 0.58 + (Math.PI * (1 - Math.cos(a * 0.5)) ** 4) / 16
       const tilt = 0.1 + 0.19 * Math.sin(a * 0.7)
@@ -83,7 +82,7 @@ export function Star() {
         ctx.fill()
         ctx.stroke()
       }
-      if (!motion.matches && visible) frame = requestAnimationFrame(draw)
+      if (!reducedMotion.matches && visible) frame = requestAnimationFrame(draw)
     }
     const run = () => {
       cancelAnimationFrame(frame)
@@ -94,11 +93,11 @@ export function Star() {
       run()
     })
     observer.observe(el)
-    motion.addEventListener('change', run)
+    reducedMotion.addEventListener('change', run)
     return () => {
       observer.disconnect()
       cancelAnimationFrame(frame)
-      motion.removeEventListener('change', run)
+      reducedMotion.removeEventListener('change', run)
     }
   }, [])
   return (
@@ -116,8 +115,7 @@ export function Star() {
 export function useMotion(url) {
   useLayoutEffect(() => {
     const main = document.querySelector('main')
-    const media = matchMedia('(prefers-reduced-motion: reduce)')
-    if (media.matches || !main || main.querySelector('.admin')) return
+    if (reducedMotion.matches || !main || main.querySelector('.admin')) return
 
     const running = new Set()
     const play = (targets, options) => {
@@ -132,7 +130,7 @@ export function useMotion(url) {
       running.add(animation)
     }
     const heading = main.querySelectorAll(
-      '.intro > *, .page > div:first-child > div:first-child > *, .gear-head > div:first-child > *, .contact h1',
+      '.intro > *, .page-heading > *, .gear-head > div:first-child > *, .contact h1',
     )
     play(heading, {
       opacity: [0, 1], y: [18, 0], duration: 460,
@@ -151,7 +149,7 @@ export function useMotion(url) {
         belowFold.unobserve(target)
         if (!target.matches(':focus-within')) visible.push(target)
       }
-      if (visible.length && !media.matches) {
+      if (visible.length && !reducedMotion.matches) {
         play(visible, {
           opacity: [0, 1], '--rise': ['20px', '0px'],
           delay: stagger([0, Math.min(144, (visible.length - 1) * 48)]),
@@ -176,7 +174,7 @@ export function useMotion(url) {
           const target = large ? el.querySelector('.art') : el
           let raf
           const move = (e) => {
-            if (media.matches || e.pointerType !== 'mouse') return
+            if (reducedMotion.matches || e.pointerType !== 'mouse') return
             cancelAnimationFrame(raf)
             raf = requestAnimationFrame(() => {
               const rect = el.getBoundingClientRect()
@@ -218,9 +216,9 @@ export function useMotion(url) {
       for (const animation of running) animation.revert()
       running.clear()
       cleanups.splice(0).forEach((fn) => fn())
-      media.removeEventListener('change', stop)
+      reducedMotion.removeEventListener('change', stop)
     }
-    media.addEventListener('change', stop)
+    reducedMotion.addEventListener('change', stop)
     return stop
   }, [url])
 }
@@ -229,8 +227,7 @@ export function useMotion(url) {
 let cancelWipe
 export function shutter(update) {
   cancelWipe?.()
-  const media = matchMedia('(prefers-reduced-motion: reduce)')
-  if (media.matches || document.querySelector('dialog[open]')) return update()
+  if (reducedMotion.matches || document.querySelector('dialog[open]')) return update()
 
   const curtain = document.createElement('div')
   curtain.setAttribute('aria-hidden', 'true')
@@ -249,7 +246,7 @@ export function shutter(update) {
     flushSync(update)
   }
   const finish = () => {
-    media.removeEventListener('change', skip)
+    reducedMotion.removeEventListener('change', skip)
     window.removeEventListener('popstate', back)
     curtain.remove()
     cancelWipe = null
@@ -272,7 +269,7 @@ export function shutter(update) {
     timeline.cancel()
     finish()
   }
-  media.addEventListener('change', skip)
+  reducedMotion.addEventListener('change', skip)
   window.addEventListener('popstate', back)
   timeline.play()
 }

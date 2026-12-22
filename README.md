@@ -23,13 +23,16 @@ Start with the feature in the table. All paths are relative to `src/`.
 | --- | --- |
 | Routing, navigation and catalogue loading | `main.jsx` |
 | Shared page layout, links, filters and catalogue context | `Page.jsx` |
+| Default content and shared service and link rules | `catalog.js` and `catalogFields.js` |
 | Homepage, showreel and projects gallery | `pages/Portfolio.jsx` |
 | Devices, team, pricing and contact | `pages/Devices.jsx`, `pages/Team.jsx`, `pages/Pricing.jsx`, `pages/Contact.jsx` |
 | Homepage process | `ProductionLine.jsx` controls playback and `ProductionScene.jsx` draws the SVG |
 | 3D collection, controls and rendering | `Gear.jsx`, `GearStage.jsx`, `gearMeshes.js` and `turntable.js` |
 | Lens pairing, mount rules and assembly | `Pairing.jsx`, `lensCompatibility.js`, `meshes/assembly.js` and `pairing.css` |
-| Model shapes and materials | `meshes/cameras.js`, `meshes/lenses.js`, `meshes/microphone.js` and shared `meshes/primitives.js` |
-| Equipment descriptions and specifications | `gearData.js` and `lenses.js` |
+| Cameras, lenses and the DJI microphone kit | `meshes/cameras.js`, `meshes/lenses.js` and `meshes/microphone.js` |
+| Microphones, lights, flashes and drones | `meshes/audio.js`, `meshes/lighting.js`, `meshes/flashes.js` and `meshes/drones.js` |
+| Shared geometry, displays and exploded views | `meshes/primitives.js` and `meshes/parts.js` |
+| Equipment descriptions and specifications | `gearData.js`, `lenses.js` and `equipment.js` |
 | Studio access, inbox and collections | `Admin.jsx` |
 | Studio forms, uploads and dialogs | `AdminEditor.jsx` and `AdminOverlay.jsx` |
 | Base styles, breakpoints and animation styles | `style.css`, `responsive.css` and `effects.css` |
@@ -60,7 +63,7 @@ This lists the latest 50 submissions as JSON. Use `npm run enquiries -- 50` for 
 
 The setup script creates a random 256-bit ADMIN_API_KEY in .env and preserves any existing .env. Use a password manager or hosting secret manager for production. Keep the key out of frontend builds, screenshots, source control and public URLs. Only enter it on the trusted admin page. To rotate the key, replace it in the server environment with a fresh 64-character random hexadecimal string and restart. Any clients must use the new key.
 
-- POST /api/enquiries accepts JSON with name, email, service and brief. The brief must be 10 to 3,000 characters. Allowed services are in src/catalog.js. Successful requests receive a UUID and timestamp.
+- POST /api/enquiries accepts JSON with name, email, service and brief. The brief must be 10 to 3,000 characters. `servicesFor` in `src/catalogFields.js` lists the available services using the current pricing catalogue. Successful requests receive a UUID and timestamp.
 - GET /api/admin/enquiries?offset=0 requires X-API-Key and returns up to 50 enquiries. Missing or invalid keys receive HTTP 401. Each process limits submissions and failed admin authentication attempts independently to eight per minute per IP.
 - The private hosted preview and local Node app have separate data. The preview uses a Worker, D1 and R2. Open /admin as the owner while the site is private. The first signed-in admin session binds a stable account ID. Check that binding before enabling any other visitors. A hosted STUDIO_OWNER_ID override must refer to the platform’s site-scoped identity. The Node app uses PostgreSQL and the private read API. Switching databases does not transfer existing records.
 
@@ -74,7 +77,32 @@ For a public deployment create a PostgreSQL database and set DATABASE_URL in you
 
 For a restricted runtime role, have the database owner provision the tables and the `enquiries_created` index from `server/schema.sql` before startup. On an existing installation the table owner must also run `ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text` once. Grant the runtime role schema usage, SELECT and INSERT on `enquiries`, and SELECT, INSERT and UPDATE on `studio`, including `gear` for column-specific grants. With those objects in place startup skips schema changes and checks all three permissions on `studio.gear`. Verify a catalogue read and a disposable Studio edit with the runtime role on staging before switching traffic.
 
-Include the column in backups and keep it during a rollback. It stores specification links and, when the main catalogue would exceed 1,500,000 bytes, the additional built-in equipment. Older releases cannot display those separately stored items or links. They reappear when the current release resumes. Reload open Studio tabs after changing versions.
+Include `studio.gear` in backups. It holds specification links and additional built-in equipment when the main catalogue would exceed 1,500,000 bytes.
+
+### Rolling back the Devices update
+
+After Studio saves a catalogue with gear edition 6, keep the edition 6 API and its source dependencies available. The edition 5 server can read these records but may reject edits with HTTP 413 near the storage limit because it counts the 16 new devices against the main payload.
+
+1. Back up PostgreSQL and uploads together. Build the previous web client in a separate checkout.
+2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the edition 6 Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer lacks the new 3D illustrations.
+3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
+
+#### If the server must also return to edition 5
+
+Use the compatibility patch in a clean checkout of the previous release (`f1bae97`). It gives the older writer the exact default storage allowances for the 16 new devices. It keeps the existing limit on user content and leaves edition 5 catalogues at edition 5.
+
+Set `release` to the local path of a separate checkout of this edition 6 release. From the clean edition 5 checkout, run
+
+```sh
+git apply --check "$release/scripts/edition-5-writer.patch"
+cp "$release/src/equipment.js" src/equipment.js
+git apply "$release/scripts/edition-5-writer.patch"
+npm ci
+npm test
+npm run build
+```
+
+Stop if the patch check fails. Include both the patched `server/studio.js` and `src/equipment.js` in the rollback build. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the edition 6 API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
 
 ## Artwork and motion
 
@@ -83,6 +111,8 @@ The first run uses seed data from src/catalog.js. After the first edit the datab
 `src/motion.jsx` and `src/cinematic.jsx` use Anime.js for page transitions and interactive effects. The supplied transition reference inspired the page shutter, waveform and layered lens. The source video and its audio are not distributed.
 
 On the Devices page, `src/GearStage.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
+
+Choose **Sound**, **Lighting** or **Drones** and select a thumbnail. Use **Exploded view** to separate the illustrated parts and **Reassemble** to put them back together. Drag or press the arrow keys to rotate. Press Home while the canvas has focus to reset the view. A direct link such as `/devices?category=Drones&model=dji-air-3` opens a specific model.
 
 Open `/devices?view=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay.
 

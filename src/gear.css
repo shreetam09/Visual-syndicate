@@ -87,6 +87,10 @@
 .gear-stage canvas:active {
   cursor: grabbing;
 }
+.equipment-stage canvas {
+  top: 22px;
+  height: calc(100% - 72px);
+}
 .gear-stage canvas:focus-visible {
   outline-offset: -4px;
 }
@@ -346,9 +350,6 @@
     display: flex;
     flex-direction: column;
   }
-  .gear-head {
-    order: 0;
-  }
   .gear-stage {
     order: 1;
     min-height: clamp(295px, 72vw, 405px);
@@ -369,7 +370,6 @@
     flex: 1 0 124px;
     scroll-snap-align: center;
     padding: 6px 4px 9px;
-    gap: 3px;
   }
   .gear-thumb {
     width: 71px;
@@ -424,7 +424,6 @@
 @media (max-width: 370px) {
   .gear-stage button {
     font-size: 0.8rem;
-    min-width: 32px;
     gap: 4px;
   }
   .gear-stage .explode {

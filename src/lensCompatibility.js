@@ -1,6 +1,7 @@
 import { modelFor } from './gearData.js'
 
 const mounts = { Sony: 'Sony E', Nikon: 'Nikon Z', Canon: 'Canon RF' }
+export const lensSystems = Object.keys(mounts)
 const adapterFor = {
   t2470: 'FTZ', n18140: 'FTZ',
   c2470: 'EF–EOS R', c85: 'EF–EOS R',
@@ -53,9 +54,18 @@ export function deviceUrl(href, category, devices) {
   return url.href
 }
 
+export function compareLenses(a, b) {
+  return lensSystems.indexOf(a.system) - lensSystems.indexOf(b.system) ||
+    parseInt(a.label, 10) - parseInt(b.label, 10)
+}
+
+function compatible(camera, lens) {
+  return camera?.type === 'Camera' && lens?.type === 'Lenses' &&
+    camera.brand === lens.system && Object.hasOwn(mounts, camera.brand)
+}
+
 export function pairingDetails(camera, lens) {
-  if (camera?.type !== 'Camera' || lens?.type !== 'Lenses' ||
-      camera.brand !== lens.system || !mounts[camera.brand]) return null
+  if (!compatible(camera, lens)) return null
   const adapter = adapterFor[lens.id]
   const notes = []
   if (lens.id === 't2470') notes.push('Check Tamron firmware and body support before use.')
@@ -75,10 +85,10 @@ export function pairingInventory(devices) {
     if (row.type === 'Camera') cameras.push({ row, model })
     if (row.type === 'Lenses') lenses.push({ row, model })
   }
+  lenses.sort((a, b) => compareLenses(a.model, b.model))
   const kits = cameras.map(camera => ({
     ...camera,
-    lenses: lenses.filter(lens => pairingDetails(camera.model, lens.model))
-      .sort((a, b) => parseInt(a.model.label, 10) - parseInt(b.model.label, 10)),
+    lenses: lenses.filter(lens => compatible(camera.model, lens.model)),
   })).filter(camera => camera.lenses.length)
   return kits.sort((a, b) => a.model.brand.localeCompare(b.model.brand))
 }

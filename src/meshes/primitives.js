@@ -39,8 +39,9 @@ export function lettering(str, style = 'bold 90px Arial', color = '#eeeae1') {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.font = style
-    ctx.scale(w / (ctx.measureText(str).width + 8), 1.13)
-    ctx.fillText(str, (ctx.measureText(str).width + 8) * 0.5, 55)
+    const width = ctx.measureText(str).width + 8
+    ctx.scale(w / width, 1.13)
+    ctx.fillText(str, width / 2, 55)
   })
 }
 

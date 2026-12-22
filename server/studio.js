@@ -1,5 +1,6 @@
 import { withStudioGear } from '../src/gearData.js'
-import { initialCatalog, profileUrl } from '../src/catalog.js'
+import { initialCatalog } from '../src/catalog.js'
+import { profileUrl } from '../src/catalogFields.js'
 
 export const respond = (status, data) =>
   Response.json(data, {

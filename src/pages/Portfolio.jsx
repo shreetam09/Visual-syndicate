@@ -106,23 +106,14 @@ export function Projects() {
   )
 }
 
+const services = ['Photography', 'Filmmaking', 'Video Editing', 'Storytelling', 'Design']
+// The second copy keeps the strip seamless when it rolls back to the start.
 const Strip = () => (
   <div className="strip" aria-label="Services">
     <div>
-      {[
-        'Photography',
-        'Filmmaking',
-        'Video Editing',
-        'Storytelling',
-        'Design',
-        'Photography',
-        'Filmmaking',
-        'Video Editing',
-        'Storytelling',
-        'Design',
-      ].map((s, i) => (
+      {services.concat(services).map((s, i) => (
         <React.Fragment key={i}>
-          <span aria-hidden={i > 4}>{s}</span>
+          <span aria-hidden={i >= services.length}>{s}</span>
           <i aria-hidden="true">✦</i>
         </React.Fragment>
       ))}
@@ -188,11 +179,14 @@ function Reel({ onClose }) {
       </div>
       <p className="note">
         Studio showreel · Silent montage{' '}
-        {projects.slice(0, 4).some((p) => p.concept) && 'including AI concepts'}
+        {scenes.some((p) => p.concept) && 'including AI concepts'}
       </p>
     </Modal>
   )
 }
+
+const projectLabel = project =>
+  project.type + ' · ' + (project.concept ? 'AI concept' : 'Studio project')
 
 function Gallery({ list }) {
   const origin = useRef(null)
@@ -212,9 +206,7 @@ function Gallery({ list }) {
             </span>
           </div>
           <h3>{p.title}</h3>
-          <small>
-            {p.type} · {p.concept ? 'AI concept' : 'Studio project'}
-          </small>
+          <small>{projectLabel(p)}</small>
         </button>
       ))}
       {active && (
@@ -226,9 +218,7 @@ function Gallery({ list }) {
         >
           <img src={active.image} alt={active.title} />
           <div className="details">
-            <Eyebrow>
-              {active.type} · {active.concept ? 'AI concept' : 'Studio project'}
-            </Eyebrow>
+            <Eyebrow>{projectLabel(active)}</Eyebrow>
             <h2>{active.title}</h2>
             <p>{active.text}</p>
             {active.link && (
@@ -256,7 +246,7 @@ function Gallery({ list }) {
   )
 }
 
-function Modal({ title, children, onClose, kind = '', origin }) {
+function Modal({ title, children, onClose, kind, origin }) {
   const ref = useRef()
   useLayoutEffect(() => {
     const el = ref.current

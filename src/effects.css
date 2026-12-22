@@ -9,23 +9,17 @@
     animation: none !important;
   }
 }
-.kinetic i,
-.kinetic > span:last-child i {
-  background-image: linear-gradient(#ffffffde, #ffffffde), url(/grain.svg);
-  background-blend-mode: normal;
+.kinetic i {
+  background-image: linear-gradient(#f6ebd5eb, #f6ebd5eb), url(/grain.svg);
   background-color: var(--cream);
   background-clip: text;
   -webkit-text-fill-color: transparent;
-}
-.kinetic i {
-  background-image: linear-gradient(#f6ebd5eb, #f6ebd5eb), url(/grain.svg);
 }
 .kinetic > span:last-child i {
   background-image: linear-gradient(#f7bb22eb, #f7bb22eb), url(/grain.svg);
 }
 @media (forced-colors: active) {
-  .kinetic i,
-  .kinetic > span:last-child i {
+  .kinetic i {
     -webkit-text-fill-color: currentColor;
   }
 }
@@ -151,8 +145,7 @@ nav a:is(:hover, [aria-current]):after {
   dialog[open]::backdrop {
     animation: appear 0.25s ease;
   }
-  details[open] > p,
-  nav.open {
+  details[open] > p {
     animation: enter 0.24s ease;
   }
   .screen img:not([hidden]) {
@@ -361,13 +354,7 @@ nav a:is(:hover, [aria-current]):after {
     padding-inline: 12px;
     text-align: center;
   }
-  .contact form,
-  .contact select,
   .rates article {
-    min-width: 0;
-  }
-  .rates article,
-  .details {
     overflow-wrap: anywhere;
   }
   .price {

@@ -151,10 +151,8 @@ export function buildCamera(mesh, id, body) {
     edge(x, -6, -17.4, 8.9, 0.7, steel)
     cylinder(x, -6, -17, 4.8, 3, metal)
     face(x, -6, -18.7, 6, 3, lettering('OK'), 0, pi)
-    for (const i of [-1, 1])
-      for (const j of [-1, 1]) {
-        cylinder(x + 7 * i, 12 * j - 5 * j * j + 7 * j, -16, 3.7, 2.6, metal)
-      }
+    for (const dx of [-7, 7])
+      for (const y of [-24, 14]) cylinder(x + dx, y, -16, 3.7, 2.6, metal)
     face(x - 7, 14, -17.4, 6, 2.8, lettering('MENU'), 0, pi)
     face(x + 7, 14, -17.4, 5.8, 2.7, lettering('DISP'), 0, pi)
     box(w / 2 - 6, -3, -16, 4, 42, 3.5, black, 1)

@@ -1,5 +1,6 @@
 import { animate, eases } from 'animejs'
 import { scrub } from './cinematic'
+import { reducedMotion } from './motion'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   RotateCcw,
@@ -22,7 +23,12 @@ import { createView } from './turntable'
 function createRenderer(el, model, micOnly = false) {
   const { id, body } = model
   const mesh = construct(id, body, model.optic, micOnly)
-  const draw = createView(el, mesh)
+  const draw = createView(el, mesh, { fit: !!model.view })
+  if (model.view) {
+    const [yaw, pitch] = model.view
+    return (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) =>
+      draw(width, height, yaw + angle + .3 * spread, pitch + tilt, spread, zoom)
+  }
   if (id === 'dji-mic-mini-2' && !micOnly) {
     return (width, height, angle = 0, tilt = 0, spread = 0, zoom = 1) => {
       const lift = Math.max(0, spread)
@@ -83,16 +89,15 @@ export function Stage({ model, title, pair }) {
   useEffect(() => {
     const el = canvas.current
     const render = pair ? createAssembly(el, pair) : createRenderer(el, model, micOnly)
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
     // Seek Anime.js on the viewer's frame clock so a slow device still shows
     // the locking motion. Reversing mid-flight continues from the same pose.
     const mount = { separation: 0 }
     const track = pair && animate(mount, {
       separation: 1, ease: 'inOutSine', duration: 1100, autoplay: false,
     })
-    let position = track && !reduce.matches ? track.duration : 0
+    let position = track && !reducedMotion.matches ? track.duration : 0
     let replay = false
-    let yaw = reduce.matches || pair ? 0 : -0.34,
+    let yaw = reducedMotion.matches || pair ? 0 : -0.34,
       pitch = 0,
       spread = view === 'Case' ? -1 : 0,
       from = spread,
@@ -101,8 +106,9 @@ export function Stage({ model, title, pair }) {
       scale = 1,
       goal = spread,
       goalScale = 1
-    let auto = false,
-      enter = !reduce.matches && !pair,
+    let wasReduced = reducedMotion.matches,
+      auto = false,
+      enter = !reducedMotion.matches && !pair,
       drag = null,
       visible = true,
       frame,
@@ -127,9 +133,14 @@ export function Stage({ model, title, pair }) {
     function draw(t) {
       const dt = last ? Math.min(64, t - last) : 16
       last = t
-      const ease = reduce.matches ? 1 : 1 - Math.exp(-dt / 108)
+      // Check the preference before advancing a running spin. An explicit
+      // press of Spin while already in reduced motion remains user controlled.
+      const reduce = reducedMotion.matches
+      if (reduce && !wasReduced && auto) stop()
+      wasReduced = reduce
+      const ease = reduce ? 1 : 1 - Math.exp(-dt / 108)
       if (enter) {
-        yaw += -yaw * ease * 0.67
+        yaw = reduce ? 0 : yaw * (1 - ease * .67)
         if (Math.abs(yaw) < 0.003) {
           yaw = 0
           enter = false
@@ -137,7 +148,7 @@ export function Stage({ model, title, pair }) {
       }
       if (auto) yaw += 0.00046 * dt
       if (track) {
-        if (reduce.matches) {
+        if (reduce) {
           replay = false
           position = goal * track.duration
         } else if (goal || replay) {
@@ -148,8 +159,13 @@ export function Stage({ model, title, pair }) {
         }
         track.seek(position)
         spread = mount.separation
-      } else if (kit && !reduce.matches) {
-        // Allow time to clear the lid before raising the contents.
+      } else if (reduce) {
+        // Restart any later easing from the settled pose, even after a mid-flight toggle.
+        spread = goal
+        from = goal
+        elapsed = 0
+      } else if (kit || model.view) {
+        // Ease the components apart as a unit, including a reversal mid-motion.
         const duration = Math.max(1, 620 * Math.abs(goal - from))
         elapsed += dt
         spread = from + (goal - from) * eases.inOutSine(Math.min(elapsed / duration, 1))
@@ -261,7 +277,11 @@ export function Stage({ model, title, pair }) {
       schedule()
     })
     observer.observe(el)
-    reduce.addEventListener('change', schedule)
+    function onMotionChange(event) {
+      if (event.matches && auto) stop()
+      schedule()
+    }
+    reducedMotion.addEventListener('change', onMotionChange)
     schedule()
     return () => {
       cancelAnimationFrame(frame)
@@ -269,7 +289,7 @@ export function Stage({ model, title, pair }) {
       if (!manual) release()
       sizing.disconnect()
       observer.disconnect()
-      reduce.removeEventListener('change', schedule)
+      reducedMotion.removeEventListener('change', onMotionChange)
     }
   }, [model.id, micOnly, pair?.lens.model.id])
   const act = (method, ...args) => controls.current?.[method](...args)
@@ -292,7 +312,7 @@ export function Stage({ model, title, pair }) {
   const expandLabel = kit ? (expanded ? 'Dock kit' : 'Expanded view') :
     (expanded ? 'Reassemble' : 'Exploded view')
   return (
-    <div className={'gear-stage' + (hasKit ? ' mic-stage' : pair ? ' pair-stage' : '')}>
+    <div className={'gear-stage' + (hasKit ? ' mic-stage' : pair ? ' pair-stage' : model.view ? ' equipment-stage' : '')}>
       <div className="gear-halo" aria-hidden="true" />
       {pair ? (
         <button className="pair-replay" onClick={() => act('replay')}>

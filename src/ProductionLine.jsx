@@ -1,4 +1,5 @@
 import { scrub } from './cinematic'
+import { reducedMotion } from './motion'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   Play,
@@ -70,11 +71,12 @@ function player(el) {
     pan(
       'translate(360 260) scale(' + zoom + ') translate(' + -x + ' ' + -y + ')',
     )
-    incoming(travel(480 * ease(t, 2.4, 6.3), 40 + 32 * (1 - ease(t, 0, 1.4))))
+    const entry = 480 * ease(t, 2.4, 6.3)
+    incoming(travel(entry, 40 + 32 * (1 - ease(t, 0, 1.4))))
     const exit = ease(t, 12, 16.4)
     outgoing(travel(494 + 506 * exit))
     lift('translate(0 ' + -22 * Math.sin(Math.PI * ease(t, 17, 18.9)) + ')')
-    const movement = 480 * ease(t, 2.4, 6.3) + 506 * exit
+    const movement = entry + 506 * exit
     belts.forEach((node) => node.setAttribute('x', (movement % 14) - 14))
     rings.forEach((item, i) =>
       item.setAttribute('opacity', ease(t, 16 + i * 0.38, 16.5 + i * 0.38)),
@@ -103,9 +105,7 @@ function player(el) {
 export default function ProductionLine() {
   const section = useRef(null),
     time = useRef(0)
-  const [follow, setFollow] = useState(
-    () => !matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
+  const [follow, setFollow] = useState(!reducedMotion.matches)
   const [stage, setStage] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [inView, setInView] = useState(false)
@@ -114,14 +114,13 @@ export default function ProductionLine() {
   useEffect(() => {
     draw.current = player(section.current)
     draw.current(time.current)
-    const media = matchMedia('(prefers-reduced-motion: reduce)')
     const stop = () => {
-      if (media.matches) {
+      if (reducedMotion.matches) {
         setFollow(false)
         setPlaying(false)
       }
     }
-    media.addEventListener('change', stop)
+    reducedMotion.addEventListener('change', stop)
     const watch = new IntersectionObserver(
       ([entry]) => setInView(entry.intersectionRatio >= 0.35),
       { threshold: 0.35 },
@@ -129,7 +128,7 @@ export default function ProductionLine() {
     watch.observe(section.current.querySelector('.production-frame'))
     return () => {
       watch.disconnect()
-      media.removeEventListener('change', stop)
+      reducedMotion.removeEventListener('change', stop)
     }
   }, [])
   useEffect(() => {

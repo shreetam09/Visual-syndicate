@@ -1,4 +1,5 @@
 import { extraLenses } from './lenses.js'
+import { equipment } from './equipment.js'
 
 // The names are the keys shared by the catalogue and viewer. Use a stable ID for edits.
 const sources = {
@@ -197,7 +198,7 @@ export const models = [...originalModels, microphone, ...extraLenses, ...cameras
       ['3D view', id === 'canon-r6-v' ? 'Illustrative body concept' : 'Body and mount'],
     ],
   }
-})].map(model => ({ ...model, source: sources[model.id] }))
+})].map(model => ({ ...model, source: sources[model.id] })).concat(equipment)
 
 // A Studio rename must never switch a saved item's model or manufacturer link.
 const byId = new Map(models.map(model => [model.id, model]))
@@ -208,7 +209,7 @@ for (const model of models) {
 }
 export const modelFor = row => byId.get(row.id) ?? byName.get(normalize(row.title))
 
-export function withStudioGear(content) {
+function upgradeLegacyGear(content) {
   const current = originalGear(content)
   if (current.gearEdition >= 5) return current
   const devices = current.devices.map(row =>
@@ -234,4 +235,14 @@ export function withStudioGear(content) {
     }
   }
   return { ...current, gearEdition: 5, devices }
+}
+
+export function withStudioGear(content) {
+  const current = upgradeLegacyGear(content)
+  if (current.gearEdition >= 6) return current
+  const present = new Set(current.devices.map(row => modelFor(row)?.id))
+  const additions = equipment
+    .filter(model => !present.has(model.id))
+    .map(({ id, title, text, type }) => ({ id, title, text, type, sample: false }))
+  return { ...current, gearEdition: 6, devices: [...current.devices, ...additions] }
 }

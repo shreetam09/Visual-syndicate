@@ -4,8 +4,7 @@
 }
 .admin-link:hover,
 .row-meta a:hover,
-.admin-top a:hover,
-.project-out:hover {
+.admin-top a:hover {
   color: var(--gold);
 }
 .member-grid {
@@ -510,7 +509,4 @@
   aspect-ratio: 2 / 3;
   object-fit: cover;
   object-position: 50% 40%;
-}
-.profile .role svg {
-  flex-shrink: 0;
 }
