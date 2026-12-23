@@ -218,11 +218,11 @@ function Collection({ access, kind, catalog, setCatalog }) {
   }
   const save = async (method, body) => {
     // A background refresh can advance another entry while this draft is open.
-    // Only use that revision if the entire original record is still identical.
+    // New entries have nothing to overwrite. Existing records must still match.
     const original = dialog.entry
     const latest = rows.find(row => row.id === original.id)
     const unchanged = latest && JSON.stringify(latest) === JSON.stringify(original)
-    const version = unchanged ? catalog.version : dialog.version
+    const version = method === 'POST' || unchanged ? catalog.version : dialog.version
     const next = await request('content/' + kind, access.key, method, {
       ...body,
       version,
