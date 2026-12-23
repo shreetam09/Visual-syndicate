@@ -222,11 +222,12 @@ function Collection({ access, kind, catalog, setCatalog }) {
     const original = dialog.entry
     const latest = rows.find(row => row.id === original.id)
     const unchanged = latest && JSON.stringify(latest) === JSON.stringify(original)
+    const version = unchanged ? catalog.version : dialog.version
     const next = await request('content/' + kind, access.key, method, {
       ...body,
-      version: unchanged ? catalog.version : dialog.version,
+      version,
     })
-    setCatalog(next, dialog.version)
+    setCatalog(next, version)
     setDialog(null)
     setNotice(
       method === 'DELETE'
