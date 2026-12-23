@@ -156,6 +156,12 @@ test('an adopted Ronin keeps its model and links across a Studio rename and relo
   const [other] = await save('POST', { ...renamed, modelId: 'dji-rs-4', defaultSpec: true })
   assert.equal(modelFor(other), undefined)
   assert.equal(other.specUrl, undefined)
+  // A legacy create form cannot have prefilled an automatic URL.
+  const created = await save('POST', { ...original, specUrl: source })
+  const added = created.find(device => device.id !== other.id)
+  assert.equal(added.specUrl, source)
+  assert.equal(added.defaultSpec, undefined)
+  assert.equal(JSON.parse((await db.readCatalog()).gear).links[added.id], source)
 })
 
 test('Studio separates a resulting RS 4 default from an explicit URL on a correction', async t => {

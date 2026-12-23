@@ -169,7 +169,8 @@ function App() {
   }, [])
   const route = new URL(url).pathname.replace(/\/$/, '') || '/'
   const [catalog, setCatalog] = useState(null),
-    [offline, setOffline] = useState(false)
+    [offline, setOffline] = useState(false),
+    [studioVisit, setStudioVisit] = useState(null)
   const catalogView = useRef(null)
   function applyStudioSave(next) {
     // If the editor has left Studio, refresh the destination from the server.
@@ -180,19 +181,17 @@ function App() {
       current.load()
       return
     }
-    // A read started on the way into Studio can finish after a successful edit.
-    current.cancel()
     setCatalog(next)
     setOffline(false)
   }
   useEffect(() => {
-    let pending
-    const cancel = () => pending?.abort()
+    const controller = new AbortController()
+    let issued = 0
+    let applied = 0
     async function load() {
-      // An older request must not overwrite a newer focus refresh.
-      cancel()
-      const controller = new AbortController()
-      pending = controller
+      // Keep earlier reads usable if a later refresh fails. Once a newer read
+      // succeeds, an older response can no longer replace it.
+      const request = ++issued
       try {
         const res = await fetch('/api/catalog', {
           signal: controller.signal,
@@ -200,20 +199,23 @@ function App() {
         })
         if (!res.ok) throw new Error()
         const next = await res.json()
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && request > applied) {
+          applied = request
           setCatalog((prev) => (prev?.version === next.version ? prev : next))
+          // Never open an editor using cached data while entering Studio.
+          if (route === '/admin') setStudioVisit(visit)
           setOffline(false)
         }
       } catch (e) {
-        if (!controller.signal.aborted) setOffline(true)
+        if (!controller.signal.aborted && request === issued) setOffline(true)
       }
     }
-    catalogView.current = { visit, load, cancel }
+    catalogView.current = { visit, load }
     load()
     if (route !== '/admin') addEventListener('focus', load)
     return () => {
       catalogView.current = null
-      cancel()
+      controller.abort()
       removeEventListener('focus', load)
     }
   }, [route, visit])
@@ -253,7 +255,7 @@ function App() {
           <main>
             <Admin
               Brand={Brand}
-              catalog={catalog}
+              catalog={studioVisit === visit ? catalog : null}
               setCatalog={applyStudioSave}
               offline={offline}
             />
