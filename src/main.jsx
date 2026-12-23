@@ -198,7 +198,10 @@ function App() {
       // the displayed version, even if the follow-up request goes offline.
       superseded.add(previousVersion)
       const matches = !displayed.current || displayed.current === previousVersion
-      if (matches && !superseded.has(next.version)) display(next)
+      if (matches && !superseded.has(next.version)) {
+        display(next)
+        setRefreshFailed(false)
+      }
       // Opaque versions cannot order unrelated snapshots. Re-read after a
       // mismatch or overlapping request instead of assuming which is newer.
       if (origin === visit) applied = issued

@@ -79,7 +79,7 @@ For a restricted runtime role, have the database owner provision the tables and 
 
 Include `studio.gear` in backups. It holds specification links, model associations for renamed Ronin entries and additional built-in equipment when the main catalogue would exceed 1,500,000 bytes.
 
-Edition 7 adds the DJI RS 4 once, even if Studio removed the generic gimbal sample earlier. It replaces an untouched sample and keeps edited samples. A matching Studio Ronin in Motion keeps its original ID, description, image and link override. To correct a mistaken match, change its category or give it another known model’s name. Deleting the RS 4 in Studio keeps it out of the catalogue.
+Edition 7 adds the DJI RS 4 once, even if Studio removed the generic gimbal sample earlier. It replaces an untouched sample and keeps edited samples. A matching Studio Ronin in Motion keeps its original ID, description, image and link override. To correct an inferred match on a custom entry, change its category or give it another known model’s name. The built-in RS 4 keeps its model through renames like other built-in equipment. To replace it with another product, remove it and add that product separately. Deleting the RS 4 in Studio keeps it out of the catalogue.
 
 ### Rolling back the Devices update
 

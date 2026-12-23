@@ -217,9 +217,14 @@ function Collection({ access, kind, catalog, setCatalog }) {
     setNotice('')
   }
   const save = async (method, body) => {
+    // A background refresh can advance another entry while this draft is open.
+    // Only use that revision if the entire original record is still identical.
+    const original = dialog.entry
+    const latest = rows.find(row => row.id === original.id)
+    const unchanged = latest && JSON.stringify(latest) === JSON.stringify(original)
     const next = await request('content/' + kind, access.key, method, {
       ...body,
-      version: dialog.version,
+      version: unchanged ? catalog.version : dialog.version,
     })
     setCatalog(next, dialog.version)
     setDialog(null)
