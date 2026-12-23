@@ -85,7 +85,7 @@ Edition 7 adds the DJI RS 4 once, even if Studio removed the generic gimbal samp
 
 After Studio saves a catalogue with gear edition 7, keep the matching API and its source dependencies available. Earlier servers can read the records but may reject edits with HTTP 413 near the storage limit because they count newer devices against the main payload.
 
-1. Back up PostgreSQL and uploads together. In a separate checkout of the previous web client (`efdbd90`), copy `src/Admin.jsx`, `src/AdminEditor.jsx` and `src/main.jsx` from this release into the same locations before building. This keeps the safeguards against stale responses and lets Studio distinguish a typed URL from a default.
+1. Back up PostgreSQL and uploads together. In a separate checkout of the previous web client (`efdbd90`), copy `src/Admin.jsx`, `src/AdminEditor.jsx`, `src/main.jsx` and `src/style.css` from this release into the same locations before building. This keeps the safeguards against stale responses and lets Studio distinguish a typed URL from a default.
 2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the current Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer shows a plain RS 4 card with the Studio link or the default DJI specifications link.
 3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
 
@@ -102,6 +102,7 @@ git apply --check "$release/scripts/edition-5-writer.patch"
 cp "$release/src/equipment.js" src/equipment.js
 cp "$release/src/gearData.js" src/gearData-v7.js
 cp "$release/src/main.jsx" src/main.jsx
+cp "$release/src/style.css" src/style.css
 git apply "$release/scripts/edition-5-writer.patch"
 npm ci
 npm test

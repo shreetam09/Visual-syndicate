@@ -106,6 +106,24 @@ img {
 img[hidden] {
   display: none;
 }
+.catalog-retry {
+  position: fixed;
+  z-index: 80;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 30rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8rem 1rem;
+  background: #151512;
+  color: var(--cream);
+  border: 1px solid var(--gold);
+}
+.catalog-retry button { flex-shrink: 0; padding-inline: .8rem; }
 .wrap {
   width: min(87.5%, 1440px);
   margin-inline: auto;

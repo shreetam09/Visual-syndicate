@@ -170,35 +170,45 @@ function App() {
   const route = new URL(url).pathname.replace(/\/$/, '') || '/'
   const [catalog, setCatalog] = useState(null),
     [offline, setOffline] = useState(false),
+    [refreshFailed, setRefreshFailed] = useState(false),
     [studioVisit, setStudioVisit] = useState(null)
+  const displayed = useRef(null)
   const catalogView = useRef(null)
   function applyStudioSave(next, previousVersion) {
-    // If the editor has left Studio, refresh the destination from the server.
-    // A delayed save response may already be older than that page's data.
-    const current = catalogView.current
-    if (!current) return
-    if (current.visit !== visit) {
-      current.load()
-      return
-    }
-    current.publish(next, previousVersion)
+    catalogView.current?.publish(next, previousVersion, visit)
   }
   useEffect(() => {
     const controller = new AbortController()
     let issued = 0
     let applied = 0
-    // Revisions are opaque. A successful write identifies exactly which
-    // snapshot is stale, even when a background read is still in flight.
+    let pending = 0
+    let ready = false
+    setRefreshFailed(false)
+    setOffline(false)
     const superseded = new Set()
-    function publish(next, previousVersion) {
-      superseded.add(previousVersion)
-      setCatalog(prev => prev?.version === previousVersion ? next : prev)
+    function display(next) {
+      displayed.current = next.version
+      setCatalog(prev => prev?.version === next.version ? prev : next)
+      ready = true
+      if (route === '/admin') setStudioVisit(visit)
       setOffline(false)
+    }
+    function publish(next, previousVersion, origin) {
+      // A save can arrive after navigation. Use it immediately if it succeeds
+      // the displayed version, even if the follow-up request goes offline.
+      superseded.add(previousVersion)
+      const matches = !displayed.current || displayed.current === previousVersion
+      if (matches && !superseded.has(next.version)) display(next)
+      // Opaque versions cannot order unrelated snapshots. Re-read after a
+      // mismatch or overlapping request instead of assuming which is newer.
+      if (origin === visit) applied = issued
+      if (origin !== visit || pending || displayed.current !== next.version) load()
     }
     async function load() {
       // Keep earlier reads usable if a later refresh fails. Once a newer read
       // succeeds, an older response can no longer replace it.
       const request = ++issued
+      pending++
       try {
         const res = await fetch('/api/catalog', {
           signal: controller.signal,
@@ -208,17 +218,18 @@ function App() {
         const next = await res.json()
         if (!controller.signal.aborted && request > applied && !superseded.has(next.version)) {
           applied = request
-          setCatalog((prev) => (prev?.version === next.version ? prev : next))
-          // Never open an editor using cached data while entering Studio.
-          if (route === '/admin') setStudioVisit(visit)
-          setOffline(false)
+          display(next)
+          if (request === issued) setRefreshFailed(false)
         }
       } catch (e) {
-        // Retry replaces the editor only if this visit has no usable catalogue.
-        if (!controller.signal.aborted && request === issued && !applied) setOffline(true)
+        if (controller.signal.aborted || request !== issued) return
+        if (ready || (route !== '/admin' && displayed.current)) setRefreshFailed(true)
+        else setOffline(true)
+      } finally {
+        pending--
       }
     }
-    catalogView.current = { visit, load, publish }
+    catalogView.current = { load, publish }
     load()
     if (route !== '/admin') addEventListener('focus', load)
     return () => {
@@ -259,6 +270,14 @@ function App() {
   return (
     <>
       <Catalog.Provider value={catalog?.content}>
+        {refreshFailed && (
+          <div className="catalog-retry" role="status">
+            The catalogue may be out of date.
+            <button className="btn ghost" onClick={() => catalogView.current?.load()}>
+              Retry refresh
+            </button>
+          </div>
+        )}
         {route === '/admin' ? (
           <main>
             <Admin
