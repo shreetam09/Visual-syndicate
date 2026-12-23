@@ -53,7 +53,7 @@ diff --git a/server/studio.js b/server/studio.js
 +      const modelId = roninModelId(row, previous)
 +      if (modelId) modelIds[row.id] = modelId
 +      else delete modelIds[row.id]
-+      if (row.specUrl && row.specUrl === roninSource({ ...row, modelId })) delete row.specUrl
++      if (row.specUrl && row.specUrl !== old?.specUrl && row.specUrl === roninSource({ ...row, modelId })) delete row.specUrl
 +    }
      if (
 @@ -251,3 +267,3 @@

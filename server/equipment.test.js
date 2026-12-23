@@ -186,7 +186,36 @@ test('Studio separates a resulting RS 4 default from an explicit URL on a correc
   assert.equal(custom.explicitSpecUrl, undefined)
   assert.equal(modelFor(custom).id, 'sony-fx6')
   assert.deepEqual(JSON.parse((await db.readCatalog()).gear).links, { rig: source })
-  assert.equal((await rename('Ronin 4', source, true)).defaultSpec, true)
+  // The same saved override must survive both a rename and a description edit.
+  assert.equal((await rename('Ronin 4', source, true)).defaultSpec, undefined)
+  assert.deepEqual(JSON.parse((await db.readCatalog()).gear).links, { rig: source })
+  assert.equal((await rename('Ronin 4', '')).defaultSpec, true)
   assert.deepEqual(JSON.parse((await db.readCatalog()).gear).links, {})
   assert.equal((await rename('Sony FX6', source)).specUrl, undefined)
+})
+
+test('an existing DJI override survives unrelated edits and a later device correction', async t => {
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const source = 'https://www.dji.com/rs-4/specs'
+  const row = { id: 'studio', type: 'Motion', title: 'Ronin 4', text: 'Studio notes' }
+  const data = JSON.stringify({ gearEdition: 6, devices: [row] })
+  const links = { studio: source }
+  assert.ok(await db.saveCatalog('initial', 'saved', data, JSON.stringify({ links })))
+  for (const edit of [
+    { text: 'Changed description' },
+    { text: 'Entered URL', specUrl: source, explicitSpecUrl: true },
+    { type: 'Camera', title: 'Camera rig', specUrl: source },
+  ]) {
+    const { version } = await catalog(db)
+    const result = await change(new Request('https://studio.test/', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, id: row.id, entry: { ...row, ...edit } }),
+    }), db, {}, 'devices')
+    assert.equal(result.status, 200)
+    const [device] = (await catalog(db)).content.devices
+    assert.equal(device.specUrl, source)
+    assert.equal(device.defaultSpec, undefined)
+    assert.deepEqual(JSON.parse((await db.readCatalog()).gear).links, links)
+  }
 })

@@ -170,13 +170,19 @@ function App() {
   const route = new URL(url).pathname.replace(/\/$/, '') || '/'
   const [catalog, setCatalog] = useState(null),
     [offline, setOffline] = useState(false)
+  const catalogRequest = useRef(null)
+  function applyStudioSave(next) {
+    // A read started on the way into Studio can finish after a successful edit.
+    catalogRequest.current?.abort()
+    setCatalog(next)
+    setOffline(false)
+  }
   useEffect(() => {
-    let pending
     async function load() {
       // An older request must not overwrite a newer focus refresh.
-      pending?.abort()
+      catalogRequest.current?.abort()
       const controller = new AbortController()
-      pending = controller
+      catalogRequest.current = controller
       try {
         const res = await fetch('/api/catalog', {
           signal: controller.signal,
@@ -195,7 +201,7 @@ function App() {
     load()
     if (route !== '/admin') addEventListener('focus', load)
     return () => {
-      pending.abort()
+      catalogRequest.current?.abort()
       removeEventListener('focus', load)
     }
   }, [route])
@@ -236,7 +242,7 @@ function App() {
             <Admin
               Brand={Brand}
               catalog={catalog}
-              setCatalog={setCatalog}
+              setCatalog={applyStudioSave}
               offline={offline}
             />
           </main>
