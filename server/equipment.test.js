@@ -80,6 +80,33 @@ test('removing the sample does not suppress new inventory, but removing the RS 4
   assert.deepEqual(withStudioGear({ ...upgraded, devices: [] }).devices, [])
 })
 
+test('a Ronin name outside Motion does not adopt the gimbal or suppress the new model', () => {
+  const camera = { id: 'custom', title: 'DJI Ronin 4', type: 'Camera', text: 'Camera rig' }
+  const { devices } = withStudioGear({ gearEdition: 6, devices: [camera] })
+  assert.deepEqual(devices[0], camera)
+  assert.equal(modelFor(devices[0]), undefined)
+  assert.equal(devices[1].id, 'dji-rs-4')
+  const corrected = { ...camera, type: 'Motion', title: 'Sony FX6', modelId: 'dji-rs-4' }
+  assert.equal(modelFor(corrected).id, 'sony-fx6')
+})
+
+test('restoring the current API refreshes a saved edition 7 view without a write', async t => {
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const devices = [{ id: 'dji-rs-4', type: 'Motion', title: 'Our gimbal', text: 'Studio notes' }]
+  assert.ok(await db.saveCatalog('initial', 'saved', JSON.stringify({ gearEdition: 7, devices })))
+  const previousVersion = 'saved:gear-7'
+  const current = await catalog(db)
+  assert.notEqual(current.version, previousVersion)
+  assert.equal(current.content.devices[0].specUrl, 'https://www.dji.com/rs-4/specs')
+  const stale = await change(new Request('https://studio.test/', {
+    method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ version: previousVersion, id: devices[0].id }),
+  }), db, {}, 'devices')
+  assert.equal(stale.status, 409)
+  assert.deepEqual(await catalog(db), current)
+})
+
 test('an adopted Ronin keeps its model and links across a Studio rename and reload', async t => {
   const db = await openPostgres(null, 'memory://')
   t.after(() => db.close())
@@ -116,6 +143,14 @@ test('an adopted Ronin keeps its model and links across a Studio rename and relo
   assert.equal(modelFor(custom).id, 'dji-rs-4')
   assert.deepEqual(await save('PUT', renamed), [custom])
   assert.deepEqual(await save('PUT', { ...renamed, specUrl: '' }), rows)
+  const [corrected] = await save('PUT', { ...rows[0], type: 'Camera', title: 'Sony FX6' })
+  assert.equal(corrected.id, original.id)
+  assert.equal(corrected.modelId, undefined)
+  assert.equal(corrected.specUrl, undefined)
+  assert.equal(modelFor(corrected).id, 'sony-fx6')
+  assert.deepEqual(JSON.parse((await db.readCatalog()).gear).modelIds, {})
+  const [reassigned] = await save('PUT', original)
+  assert.equal(reassigned.modelId, 'dji-rs-4')
   assert.deepEqual(await save('DELETE'), [])
   assert.deepEqual(JSON.parse((await db.readCatalog()).gear).modelIds, {})
   const [other] = await save('POST', { ...renamed, modelId: 'dji-rs-4', defaultSpec: true })

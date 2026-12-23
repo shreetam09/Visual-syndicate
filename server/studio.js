@@ -14,7 +14,9 @@ export const fail = (status, error) => respond(status, { error })
 
 // An inventory rollout changes the public view even before Studio saves it.
 // PostgreSQL still needs the exact stored revision for its conditional write.
-const versionFor = (revision, content) => revision + ':gear-' + content.gearEdition
+// The patched edition 5 server can read the same revision and edition, but
+// omits model associations and default URLs. A focus refresh must replace it.
+const versionFor = (revision, content) => revision + ':gear-' + content.gearEdition + ':view-2'
 
 function view(revision, content) {
   // Give the previous client's plain RS 4 card a link without charging the
@@ -215,11 +217,11 @@ export async function change(req, db, media, kind) {
     row.id = old?.id || crypto.randomUUID()
     if (kind === 'devices') {
       // Infer the binding on the server, never from form metadata.
-      const modelId = (old && roninModelId(old)) || roninModelId(row)
+      const modelId = roninModelId(row, old)
       if (modelId) row.modelId = modelId
       // Older forms can omit the field or echo the API's fallback URL.
       if (old?.specUrl && !Object.hasOwn(input.entry, 'specUrl')) row.specUrl = old.specUrl
-      const model = modelFor(row)
+      const model = modelFor(old || row)
       if (!old?.specUrl && model?.id === 'dji-rs-4' && row.specUrl === model.source)
         delete row.specUrl
     }
