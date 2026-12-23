@@ -45,7 +45,7 @@ diff --git a/server/studio.js b/server/studio.js
 -  const { revision, content } = await readStudio(db)
 +  const { revision, content, modelIds } = await readStudio(db)
    if (input?.version !== view(revision, content).version) return conflict()
-@@ -208,2 +216,10 @@
+@@ -208,2 +216,12 @@
      row.id = old?.id || crypto.randomUUID()
 +    // Apply the same title and category corrections while the older API is active.
 +    if (kind === 'devices' && content.gearEdition >= 7) {
@@ -53,11 +53,38 @@ diff --git a/server/studio.js b/server/studio.js
 +      const modelId = roninModelId(row, previous)
 +      if (modelId) modelIds[row.id] = modelId
 +      else delete modelIds[row.id]
-+      if (row.specUrl && row.specUrl !== old?.specUrl && row.specUrl === roninSource({ ...row, modelId })) delete row.specUrl
++      if (row.specUrl && row.specUrl !== old?.specUrl && input.entry.explicitSpecUrl !== true) {
++        if (row.specUrl === roninSource({ ...row, modelId }) || row.specUrl === roninSource(previous)) delete row.specUrl
++      }
 +    }
      if (
-@@ -251,3 +267,3 @@
+@@ -251,3 +269,3 @@
    }
 -  const encoded = encode(content),
 +  const encoded = encode(content, modelIds),
      next = crypto.randomUUID()
+diff --git a/src/Admin.jsx b/src/Admin.jsx
+--- a/src/Admin.jsx
++++ b/src/Admin.jsx
+@@ -218,3 +218,3 @@
+   const open = (entry = {}, remove = false) => {
+-    setDialog({ entry, remove })
++    setDialog({ entry, remove, version: catalog.version })
+     setNotice('')
+@@ -224,3 +224,3 @@
+       ...body,
+-      version: catalog.version,
++      version: dialog.version,
+     })
+diff --git a/src/AdminEditor.jsx b/src/AdminEditor.jsx
+--- a/src/AdminEditor.jsx
++++ b/src/AdminEditor.jsx
+@@ -55,2 +55,3 @@
+     const data = Object.fromEntries(form)
++    if (kind === 'devices' && data.specUrl) data.explicitSpecUrl = true
+     if (kind === 'pricing' && !remove) {
+@@ -202,3 +203,3 @@
+                   maxLength={1000}
+-                  defaultValue={entry.specUrl || ''}
++                  defaultValue={entry.defaultSpec ? '' : entry.specUrl || ''}
+                 />

@@ -170,19 +170,29 @@ function App() {
   const route = new URL(url).pathname.replace(/\/$/, '') || '/'
   const [catalog, setCatalog] = useState(null),
     [offline, setOffline] = useState(false)
-  const catalogRequest = useRef(null)
+  const catalogView = useRef(null)
   function applyStudioSave(next) {
+    // If the editor has left Studio, refresh the destination from the server.
+    // A delayed save response may already be older than that page's data.
+    const current = catalogView.current
+    if (!current) return
+    if (current.visit !== visit) {
+      current.load()
+      return
+    }
     // A read started on the way into Studio can finish after a successful edit.
-    catalogRequest.current?.abort()
+    current.cancel()
     setCatalog(next)
     setOffline(false)
   }
   useEffect(() => {
+    let pending
+    const cancel = () => pending?.abort()
     async function load() {
       // An older request must not overwrite a newer focus refresh.
-      catalogRequest.current?.abort()
+      cancel()
       const controller = new AbortController()
-      catalogRequest.current = controller
+      pending = controller
       try {
         const res = await fetch('/api/catalog', {
           signal: controller.signal,
@@ -198,13 +208,15 @@ function App() {
         if (!controller.signal.aborted) setOffline(true)
       }
     }
+    catalogView.current = { visit, load, cancel }
     load()
     if (route !== '/admin') addEventListener('focus', load)
     return () => {
-      catalogRequest.current?.abort()
+      catalogView.current = null
+      cancel()
       removeEventListener('focus', load)
     }
-  }, [route])
+  }, [route, visit])
   const loaded = !!catalog
   useEffect(() => {
     if (loaded && route === '/' && location.hash === '#process') {

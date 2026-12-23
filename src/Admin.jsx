@@ -213,13 +213,13 @@ function Collection({ access, kind, catalog, setCatalog }) {
   const [section, Icon, label] = sections[kind],
     rows = catalog.content[kind]
   const open = (entry = {}, remove = false) => {
-    setDialog({ entry, remove })
+    setDialog({ entry, remove, version: catalog.version })
     setNotice('')
   }
   const save = async (method, body) => {
     const next = await request('content/' + kind, access.key, method, {
       ...body,
-      version: catalog.version,
+      version: dialog.version,
     })
     setCatalog(next)
     setDialog(null)

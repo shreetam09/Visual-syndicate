@@ -85,7 +85,7 @@ Edition 7 adds the DJI RS 4 once, even if Studio removed the generic gimbal samp
 
 After Studio saves a catalogue with gear edition 7, keep the matching API and its source dependencies available. Earlier servers can read the records but may reject edits with HTTP 413 near the storage limit because they count newer devices against the main payload.
 
-1. Back up PostgreSQL and uploads together. In a separate checkout of the previous web client (`efdbd90`), copy `src/AdminEditor.jsx` and `src/main.jsx` from this release into the same locations before building. This keeps the safeguards against stale responses and lets Studio distinguish a typed URL from a default.
+1. Back up PostgreSQL and uploads together. In a separate checkout of the previous web client (`efdbd90`), copy `src/Admin.jsx`, `src/AdminEditor.jsx` and `src/main.jsx` from this release into the same locations before building. This keeps the safeguards against stale responses and lets Studio distinguish a typed URL from a default.
 2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the current Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer shows a plain RS 4 card with the Studio link or the default DJI specifications link.
 3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
 
@@ -101,13 +101,14 @@ Set `release` to the local path of a separate checkout of this edition 7 release
 git apply --check "$release/scripts/edition-5-writer.patch"
 cp "$release/src/equipment.js" src/equipment.js
 cp "$release/src/gearData.js" src/gearData-v7.js
+cp "$release/src/main.jsx" src/main.jsx
 git apply "$release/scripts/edition-5-writer.patch"
 npm ci
 npm test
 npm run build
 ```
 
-Stop if the patch check fails. Include the patched `server/studio.js`, `src/equipment.js` and `src/gearData-v7.js` in the rollback build. The last file lets the older server apply the same model correction rules without replacing its catalogue loader. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the current API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
+Stop if the patch check fails. Deploy the rebuilt client with the patched `server/studio.js`, `src/equipment.js` and `src/gearData-v7.js`. The last file lets the older server apply the same model correction rules without replacing its catalogue loader. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the current API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
 
 ## Artwork and motion
 
