@@ -183,7 +183,11 @@ test('Studio separates a resulting RS 4 default from an explicit URL on a correc
     assert.deepEqual(await result.json(), saved)
     return saved.content.devices[0]
   }
-  const ronin = await rename('DJI RS 4', source)
+  // A blank legacy form had no default to echo, so its typed URL is intentional.
+  const adopted = await rename('DJI RS 4', source)
+  assert.equal(adopted.defaultSpec, undefined)
+  assert.deepEqual(JSON.parse((await db.readCatalog()).gear).links, { rig: source })
+  const ronin = await rename('DJI RS 4', '')
   assert.equal(ronin.defaultSpec, true)
   assert.deepEqual(JSON.parse((await db.readCatalog()).gear).links, {})
   const explicit = await rename('DJI RS 4', source, true)

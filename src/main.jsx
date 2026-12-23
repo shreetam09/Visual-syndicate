@@ -172,7 +172,7 @@ function App() {
     [offline, setOffline] = useState(false),
     [studioVisit, setStudioVisit] = useState(null)
   const catalogView = useRef(null)
-  function applyStudioSave(next) {
+  function applyStudioSave(next, previousVersion) {
     // If the editor has left Studio, refresh the destination from the server.
     // A delayed save response may already be older than that page's data.
     const current = catalogView.current
@@ -181,13 +181,20 @@ function App() {
       current.load()
       return
     }
-    setCatalog(next)
-    setOffline(false)
+    current.publish(next, previousVersion)
   }
   useEffect(() => {
     const controller = new AbortController()
     let issued = 0
     let applied = 0
+    // Revisions are opaque. A successful write identifies exactly which
+    // snapshot is stale, even when a background read is still in flight.
+    const superseded = new Set()
+    function publish(next, previousVersion) {
+      superseded.add(previousVersion)
+      setCatalog(prev => prev?.version === previousVersion ? next : prev)
+      setOffline(false)
+    }
     async function load() {
       // Keep earlier reads usable if a later refresh fails. Once a newer read
       // succeeds, an older response can no longer replace it.
@@ -199,7 +206,7 @@ function App() {
         })
         if (!res.ok) throw new Error()
         const next = await res.json()
-        if (!controller.signal.aborted && request > applied) {
+        if (!controller.signal.aborted && request > applied && !superseded.has(next.version)) {
           applied = request
           setCatalog((prev) => (prev?.version === next.version ? prev : next))
           // Never open an editor using cached data while entering Studio.
@@ -207,10 +214,11 @@ function App() {
           setOffline(false)
         }
       } catch (e) {
-        if (!controller.signal.aborted && request === issued) setOffline(true)
+        // Retry replaces the editor only if this visit has no usable catalogue.
+        if (!controller.signal.aborted && request === issued && !applied) setOffline(true)
       }
     }
-    catalogView.current = { visit, load }
+    catalogView.current = { visit, load, publish }
     load()
     if (route !== '/admin') addEventListener('focus', load)
     return () => {

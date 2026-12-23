@@ -219,13 +219,11 @@ export async function change(req, db, media, kind) {
       // Infer the binding on the server, never from form metadata.
       const modelId = roninModelId(row, old)
       if (modelId) row.modelId = modelId
-      // Older forms can omit the field or echo the API's fallback URL.
+      // An unmodified older form can only echo a default it actually received.
+      // A URL typed when adopting a new model is deliberate, even if it matches.
       if (old?.specUrl && !Object.hasOwn(input.entry, 'specUrl')) row.specUrl = old.specUrl
-      // Preserve saved overrides even if DJI's default happens to match.
-      // A new entry starts with an empty form and cannot echo a previous URL.
-      if (old && row.specUrl && row.specUrl !== old.specUrl && input.entry.explicitSpecUrl !== true) {
-        if (row.specUrl === roninSource(row) || row.specUrl === roninSource(old)) delete row.specUrl
-      }
+      if (row.specUrl && !old?.specUrl && input.entry.explicitSpecUrl !== true &&
+          row.specUrl === roninSource(old)) delete row.specUrl
     }
     if (
       kind === 'pricing' &&

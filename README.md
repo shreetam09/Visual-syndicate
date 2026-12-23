@@ -89,7 +89,7 @@ After Studio saves a catalogue with gear edition 7, keep the matching API and it
 2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the current Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer shows a plain RS 4 card with the Studio link or the default DJI specifications link.
 3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
 
-If you already deployed the unmodified previous form, it sends a prefilled DJI link automatically. To deliberately keep that same link on a different device, save the correction first, then enter the URL in a second edit.
+If you already deployed the unmodified previous form, it sends a prefilled DJI link automatically. It cannot tell the server that you deliberately retyped that exact prefilled value. Use the rebuilt form above to save it as an override. To keep that link when changing to a different device in the old form, save the correction first, then enter the URL in a second edit.
 
 #### If the server must also return to edition 5
 

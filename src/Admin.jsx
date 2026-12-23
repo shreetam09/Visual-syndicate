@@ -221,7 +221,7 @@ function Collection({ access, kind, catalog, setCatalog }) {
       ...body,
       version: dialog.version,
     })
-    setCatalog(next)
+    setCatalog(next, dialog.version)
     setDialog(null)
     setNotice(
       method === 'DELETE'
