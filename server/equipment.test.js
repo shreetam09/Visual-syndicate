@@ -157,3 +157,36 @@ test('an adopted Ronin keeps its model and links across a Studio rename and relo
   assert.equal(modelFor(other), undefined)
   assert.equal(other.specUrl, undefined)
 })
+
+test('Studio separates a resulting RS 4 default from an explicit URL on a correction', async t => {
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const source = 'https://www.dji.com/rs-4/specs'
+  const row = { id: 'rig', type: 'Motion', title: 'Handheld rig', text: 'Studio notes' }
+  const data = { gearEdition: 7, devices: [row] }
+  assert.ok(await db.saveCatalog('initial', 'saved', JSON.stringify(data)))
+  async function rename(title, specUrl, explicitSpecUrl) {
+    const { version } = await catalog(db)
+    const entry = { ...row, title, specUrl, explicitSpecUrl }
+    const result = await change(new Request('https://studio.test/', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, id: row.id, entry }),
+    }), db, {}, 'devices')
+    assert.equal(result.status, 200)
+    const saved = await catalog(db)
+    assert.deepEqual(await result.json(), saved)
+    return saved.content.devices[0]
+  }
+  const ronin = await rename('DJI RS 4', source)
+  assert.equal(ronin.defaultSpec, true)
+  assert.deepEqual(JSON.parse((await db.readCatalog()).gear).links, {})
+  const custom = await rename('Sony FX6', source, true)
+  assert.equal(custom.specUrl, source)
+  assert.equal(custom.defaultSpec, undefined)
+  assert.equal(custom.explicitSpecUrl, undefined)
+  assert.equal(modelFor(custom).id, 'sony-fx6')
+  assert.deepEqual(JSON.parse((await db.readCatalog()).gear).links, { rig: source })
+  assert.equal((await rename('Ronin 4', source, true)).defaultSpec, true)
+  assert.deepEqual(JSON.parse((await db.readCatalog()).gear).links, {})
+  assert.equal((await rename('Sony FX6', source)).specUrl, undefined)
+})

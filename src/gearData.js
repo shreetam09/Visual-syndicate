@@ -223,6 +223,11 @@ export function roninModelId(row, previous) {
   if (modelFor(candidate)?.id === 'dji-rs-4') return 'dji-rs-4'
 }
 
+export function roninSource(row) {
+  const model = row && modelFor(row)
+  if (model?.id === 'dji-rs-4') return model.source
+}
+
 function upgradeLegacyGear(content) {
   const current = originalGear(content)
   if (current.gearEdition >= 5) return current

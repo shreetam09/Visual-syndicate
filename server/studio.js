@@ -1,4 +1,4 @@
-import { modelFor, roninModelId, withStudioGear } from '../src/gearData.js'
+import { roninModelId, roninSource, withStudioGear } from '../src/gearData.js'
 import { initialCatalog } from '../src/catalog.js'
 import { profileUrl } from '../src/catalogFields.js'
 
@@ -22,9 +22,9 @@ function view(revision, content) {
   // Give the previous client's plain RS 4 card a link without charging the
   // Studio quota or saving the default as a user override.
   const devices = content.devices.map(device => {
-    const model = modelFor(device)
-    if (device.specUrl || model?.id !== 'dji-rs-4') return device
-    return { ...device, specUrl: model.source, defaultSpec: true }
+    const source = roninSource(device)
+    if (device.specUrl || !source) return device
+    return { ...device, specUrl: source, defaultSpec: true }
   })
   return { version: versionFor(revision, content), content: { ...content, devices } }
 }
@@ -221,8 +221,9 @@ export async function change(req, db, media, kind) {
       if (modelId) row.modelId = modelId
       // Older forms can omit the field or echo the API's fallback URL.
       if (old?.specUrl && !Object.hasOwn(input.entry, 'specUrl')) row.specUrl = old.specUrl
-      const model = modelFor(old || row)
-      if (!old?.specUrl && model?.id === 'dji-rs-4' && row.specUrl === model.source)
+      const echoed = input.entry.explicitSpecUrl !== true &&
+        input.entry.specUrl && row.specUrl === roninSource(old)
+      if (row.specUrl && (row.specUrl === roninSource(row) || echoed))
         delete row.specUrl
     }
     if (

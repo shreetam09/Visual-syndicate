@@ -98,13 +98,14 @@ Set `release` to the local path of a separate checkout of this edition 7 release
 ```sh
 git apply --check "$release/scripts/edition-5-writer.patch"
 cp "$release/src/equipment.js" src/equipment.js
+cp "$release/src/gearData.js" src/gearData-v7.js
 git apply "$release/scripts/edition-5-writer.patch"
 npm ci
 npm test
 npm run build
 ```
 
-Stop if the patch check fails. Include both the patched `server/studio.js` and `src/equipment.js` in the rollback build. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the current API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
+Stop if the patch check fails. Include the patched `server/studio.js`, `src/equipment.js` and `src/gearData-v7.js` in the rollback build. The last file lets the older server apply the same model correction rules without replacing its catalogue loader. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the current API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
 
 ## Artwork and motion
 

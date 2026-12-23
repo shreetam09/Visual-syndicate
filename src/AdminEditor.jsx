@@ -53,6 +53,9 @@ export default function Editor({ kind, label, dialog, close, save }) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     const data = Object.fromEntries(form)
+    // The current form leaves automatic links blank. A typed URL is deliberate,
+    // even when correcting a device that used to show that same URL.
+    if (kind === 'devices' && data.specUrl) data.explicitSpecUrl = true
     if (kind === 'pricing' && !remove) {
       data.price = Number(data.price)
       data.items = data.items

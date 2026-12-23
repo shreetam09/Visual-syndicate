@@ -171,8 +171,12 @@ function App() {
   const [catalog, setCatalog] = useState(null),
     [offline, setOffline] = useState(false)
   useEffect(() => {
-    const controller = new AbortController()
+    let pending
     async function load() {
+      // An older request must not overwrite a newer focus refresh.
+      pending?.abort()
+      const controller = new AbortController()
+      pending = controller
       try {
         const res = await fetch('/api/catalog', {
           signal: controller.signal,
@@ -191,7 +195,7 @@ function App() {
     load()
     if (route !== '/admin') addEventListener('focus', load)
     return () => {
-      controller.abort()
+      pending.abort()
       removeEventListener('focus', load)
     }
   }, [route])
