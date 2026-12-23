@@ -5,10 +5,19 @@ diff --git a/server/studio.js b/server/studio.js
  import { withStudioGear } from '../src/gearData.js'
 +import { equipment } from '../src/equipment.js'
  import { initialCatalog, profileUrl } from '../src/catalog.js'
-@@ -51,5 +52,9 @@
- const limit = 1500000
+@@ -25,3 +26,3 @@
+   const { deviceLinks, ...data } = stored
+-  const { links = deviceLinks, overflow = [], order } = row?.gear ? JSON.parse(row.gear) : {}
++  const { links = deviceLinks, modelIds = {}, overflow = [], order } = row?.gear ? JSON.parse(row.gear) : {}
+   if (order) {
+@@ -42,3 +43,3 @@
+   }
+-  return { revision: row?.version ?? 'initial', content: withStudioGear(data) }
++  return { revision: row?.version ?? 'initial', content: withStudioGear(data), modelIds }
+ }
+@@ -52,4 +53,8 @@
  const byteSize = record => Buffer.byteLength(JSON.stringify(record))
-+// Retain the edition 6 storage allowance without upgrading edition 5 catalogues.
++// Retain the edition 7 storage allowance without upgrading edition 5 catalogues.
 +const additionalSeeds = equipment.map(({ id, title, text, type }) =>
 +  ({ id, title, text, type, sample: false }))
  const seedSizes = new Map(
@@ -16,3 +25,27 @@ diff --git a/server/studio.js b/server/studio.js
 +  withStudioGear({ gearEdition: 1, devices: [] }).devices
 +    .concat(additionalSeeds).map(d => [d.id, byteSize(d)]),
  )
+@@ -59,5 +64,7 @@
+ // payload. Persisting the current edition makes removals permanent.
+-function encode(content) {
++function encode(content, savedIds = {}) {
++  const modelIds = Object.create(null)
+   const links = Object.create(null)
+   const records = content.devices.map(device => {
++    if (Object.hasOwn(savedIds, device.id)) modelIds[device.id] = savedIds[device.id]
+     if (!device.specUrl) return device
+@@ -86,3 +93,3 @@
+     gear: JSON.stringify({
+-      links, overflow,
++      links, modelIds, overflow,
+       order: overflow.length ? records.map(record => record.id) : undefined,
+@@ -188,3 +195,3 @@
+   }
+-  const { revision, content } = await readStudio(db)
++  const { revision, content, modelIds } = await readStudio(db)
+   if (input?.version !== view(revision, content).version) return conflict()
+@@ -251,3 +258,3 @@
+   }
+-  const encoded = encode(content),
++  const encoded = encode(content, modelIds),
+     next = crypto.randomUUID()

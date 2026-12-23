@@ -77,14 +77,16 @@ For a public deployment create a PostgreSQL database and set DATABASE_URL in you
 
 For a restricted runtime role, have the database owner provision the tables and the `enquiries_created` index from `server/schema.sql` before startup. On an existing installation the table owner must also run `ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text` once. Grant the runtime role schema usage, SELECT and INSERT on `enquiries`, and SELECT, INSERT and UPDATE on `studio`, including `gear` for column-specific grants. With those objects in place startup skips schema changes and checks all three permissions on `studio.gear`. Verify a catalogue read and a disposable Studio edit with the runtime role on staging before switching traffic.
 
-Include `studio.gear` in backups. It holds specification links and additional built-in equipment when the main catalogue would exceed 1,500,000 bytes.
+Include `studio.gear` in backups. It holds specification links, model associations for renamed Ronin entries and additional built-in equipment when the main catalogue would exceed 1,500,000 bytes.
+
+Edition 7 adds the DJI RS 4 once, even if Studio removed the generic gimbal sample earlier. It replaces an untouched sample and keeps edited samples. A matching Studio Ronin keeps its original ID, description, image and link override. Deleting the RS 4 in Studio keeps it out of the catalogue.
 
 ### Rolling back the Devices update
 
 After Studio saves a catalogue with gear edition 7, keep the matching API and its source dependencies available. Earlier servers can read the records but may reject edits with HTTP 413 near the storage limit because they count newer devices against the main payload.
 
 1. Back up PostgreSQL and uploads together. Build the previous web client in a separate checkout.
-2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the current Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer lacks the RS 4 illustration.
+2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the current Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer shows a plain RS 4 card with the Studio link or the default DJI specifications link.
 3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
 
 #### If the server must also return to edition 5

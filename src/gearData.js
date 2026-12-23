@@ -207,7 +207,13 @@ for (const model of models) {
   byName.set(normalize(model.title), model)
   for (const alias of model.aliases || []) byName.set(normalize(alias), model)
 }
-export const modelFor = row => byId.get(row.id) ?? byName.get(normalize(row.title))
+export const modelFor = row =>
+  byId.get(row.id) ?? byId.get(row.modelId) ?? byName.get(normalize(row.title))
+
+// An adopted Ronin keeps its Studio ID, even after the title stops matching.
+export function roninModelId(row) {
+  if (row.id !== 'dji-rs-4' && modelFor(row)?.id === 'dji-rs-4') return 'dji-rs-4'
+}
 
 function upgradeLegacyGear(content) {
   const current = originalGear(content)
@@ -240,14 +246,18 @@ function upgradeLegacyGear(content) {
 export function withStudioGear(content) {
   const current = upgradeLegacyGear(content)
   if (current.gearEdition >= 7) return current
-  const present = new Set(current.devices.map(row => modelFor(row)?.id))
-  const devices = [...current.devices]
+  const devices = current.devices.map(row => {
+    const modelId = roninModelId(row)
+    return modelId ? { ...row, modelId } : row
+  })
+  const present = new Set(devices.map(row => modelFor(row)?.id))
   const sample = devices.findIndex(row =>
     row.id === 'gear-3' && row.sample && row.type === 'Motion' && row.title === 'Three-axis gimbal' &&
     !row.image && !row.specUrl &&
     row.text === 'A gimbal steadies the camera as the operator walks. Use it for smooth venue tours, tracking shots or a slow move around a product.',
   )
   if (sample >= 0) devices.splice(sample, 1)
+  // The RS 4 is new inventory even if the generic sample was removed earlier.
   const additions = equipment
     .filter(model => model.edition > current.gearEdition && !present.has(model.id))
     .map(({ id, title, text, type }) => ({ id, title, text, type, sample: false }))

@@ -6,7 +6,7 @@ export default function SpecsLink({ device, model, children }) {
   const custom = profileUrl('portfolio', device.specUrl)
   const href = custom || model?.source
   if (!href) return null
-  const label = custom
+  const label = custom && !device.defaultSpec
     ? (children || 'Specifications') + ' · ' + new URL(custom).host
     : model?.id === 'canon-r6-v'
       ? 'Canon EOS R6 V specifications'

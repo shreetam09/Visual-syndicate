@@ -1,4 +1,4 @@
-import { withStudioGear } from '../src/gearData.js'
+import { modelFor, roninModelId, withStudioGear } from '../src/gearData.js'
 import { initialCatalog } from '../src/catalog.js'
 import { profileUrl } from '../src/catalogFields.js'
 
@@ -14,8 +14,17 @@ export const fail = (status, error) => respond(status, { error })
 
 // An inventory rollout changes the public view even before Studio saves it.
 // PostgreSQL still needs the exact stored revision for its conditional write.
+const versionFor = (revision, content) => revision + ':gear-' + content.gearEdition
+
 function view(revision, content) {
-  return { version: revision + ':gear-' + content.gearEdition, content }
+  // Give the previous client's plain RS 4 card a link without charging the
+  // Studio quota or saving the default as a user override.
+  const devices = content.devices.map(device => {
+    const model = modelFor(device)
+    if (device.specUrl || model?.id !== 'dji-rs-4') return device
+    return { ...device, specUrl: model.source, defaultSpec: true }
+  })
+  return { version: versionFor(revision, content), content: { ...content, devices } }
 }
 
 // The old writer reads only payload and keeps the gear column intact. Keep
@@ -24,7 +33,7 @@ async function readStudio(db) {
   const row = await db.readCatalog()
   const stored = row ? JSON.parse(row.payload) : structuredClone(initialCatalog)
   const { deviceLinks, ...data } = stored
-  const { links = deviceLinks, overflow = [], order } = row?.gear ? JSON.parse(row.gear) : {}
+  const { links = deviceLinks, modelIds, overflow = [], order } = row?.gear ? JSON.parse(row.gear) : {}
   if (order) {
     // Older releases can delete payload rows and append new ones. Keep the
     // surviving IDs in their original order, then append any new arrivals.
@@ -36,10 +45,9 @@ async function readStudio(db) {
     // Earlier previews used absolute positions.
     for (const [index, device] of overflow) data.devices.splice(index, 0, device)
   }
-  if (links) {
-    for (const device of data.devices) {
-      if (Object.hasOwn(links, device.id)) device.specUrl = links[device.id]
-    }
+  for (const device of data.devices) {
+    if (links && Object.hasOwn(links, device.id)) device.specUrl = links[device.id]
+    if (modelIds && Object.hasOwn(modelIds, device.id)) device.modelId = modelIds[device.id]
   }
   return { revision: row?.version ?? 'initial', content: withStudioGear(data) }
 }
@@ -60,10 +68,11 @@ const seedSizes = new Map(
 // payload. Persisting the current edition makes removals permanent.
 function encode(content) {
   const links = Object.create(null)
+  const modelIds = Object.create(null)
   const records = content.devices.map(device => {
-    if (!device.specUrl) return device
-    const { specUrl, ...record } = device
-    links[record.id] = specUrl
+    const { specUrl, modelId, ...record } = device
+    if (specUrl) links[record.id] = specUrl
+    if (modelId) modelIds[record.id] = modelId
     return record
   })
   const overflow = []
@@ -85,7 +94,7 @@ function encode(content) {
   return {
     payload,
     gear: JSON.stringify({
-      links, overflow,
+      links, modelIds, overflow,
       order: overflow.length ? records.map(record => record.id) : undefined,
     }),
     usage: Buffer.byteLength(payload) + extra,
@@ -188,7 +197,7 @@ export async function change(req, db, media, kind) {
     return invalid()
   }
   const { revision, content } = await readStudio(db)
-  if (input?.version !== view(revision, content).version) return conflict()
+  if (input?.version !== versionFor(revision, content)) return conflict()
   // A rollback writer only counts payload. If it filled the remaining room,
   // allow non-growing changes so editors can reclaim space one item at a time.
   const budget = Math.max(limit, encode(content).usage)
@@ -203,10 +212,17 @@ export async function change(req, db, media, kind) {
   else {
     const row = validate(kind, input.entry || {})
     if (!row) return invalid()
-    // Older forms omit this field. Current forms send an empty string to clear it.
-    if (kind === 'devices' && old?.specUrl && !Object.hasOwn(input.entry, 'specUrl'))
-      row.specUrl = old.specUrl
     row.id = old?.id || crypto.randomUUID()
+    if (kind === 'devices') {
+      // Infer the binding on the server, never from form metadata.
+      const modelId = (old && roninModelId(old)) || roninModelId(row)
+      if (modelId) row.modelId = modelId
+      // Older forms can omit the field or echo the API's fallback URL.
+      if (old?.specUrl && !Object.hasOwn(input.entry, 'specUrl')) row.specUrl = old.specUrl
+      const model = modelFor(row)
+      if (!old?.specUrl && model?.id === 'dji-rs-4' && row.specUrl === model.source)
+        delete row.specUrl
+    }
     if (
       kind === 'pricing' &&
       rows.some(

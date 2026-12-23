@@ -200,7 +200,7 @@ export default function Editor({ kind, label, dialog, close, save }) {
                   pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
                   placeholder="https://"
                   maxLength={1000}
-                  defaultValue={entry.specUrl || ''}
+                  defaultValue={entry.defaultSpec ? '' : entry.specUrl || ''}
                 />
                 <small>Leave blank to use the built-in link when available.</small>
               </label>
