@@ -70,11 +70,14 @@ diff --git a/src/Admin.jsx b/src/Admin.jsx
 -    setDialog({ entry, remove })
 +    setDialog({ entry, remove, version: catalog.version })
      setNotice('')
-@@ -222,7 +222,11 @@
+@@ -222,7 +222,14 @@
    const save = async (method, body) => {
 +    const original = dialog.entry
 +    const latest = rows.find(row => row.id === original.id)
-+    const unchanged = latest && JSON.stringify(latest) === JSON.stringify(original)
++    const keys = Object.keys(original)
++    const unchanged = latest && Object.keys(latest).length === keys.length &&
++      keys.every(key => Object.hasOwn(latest, key) &&
++        JSON.stringify(latest[key]) === JSON.stringify(original[key]))
 +    const version = method === 'POST' || unchanged ? catalog.version : dialog.version
      const next = await request('content/' + kind, access.key, method, {
        ...body,

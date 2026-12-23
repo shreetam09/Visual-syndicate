@@ -199,12 +199,15 @@ function App() {
       superseded.add(previousVersion)
       const matches = !displayed.current || displayed.current === previousVersion
       if (matches && !superseded.has(next.version)) {
+        // This snapshot replaces every read started before its acknowledgement,
+        // even when the editor has navigated away in the meantime.
+        applied = issued
         display(next)
         setRefreshFailed(false)
       }
       // Opaque versions cannot order unrelated snapshots. Re-read after a
       // mismatch or overlapping request instead of assuming which is newer.
-      if (origin === visit) applied = issued
+      if (origin === visit && displayed.current !== next.version) applied = issued
       if (origin !== visit || pending || displayed.current !== next.version) load()
     }
     async function load() {
