@@ -179,10 +179,9 @@ function App() {
     catalogView.current?.publish(next, previousVersion, visit)
   }
   useEffect(() => {
-    const controller = new AbortController()
-    let issued = 0
-    let applied = 0
-    let pending = 0
+    let closed = false
+    let pending = null
+    let refreshQueued = false
     let ready = false
     setRefreshFailed(false)
     setOffline(false)
@@ -205,22 +204,24 @@ function App() {
       }
       const matches = !displayed.current || displayed.current === previousVersion
       if (matches && !superseded.has(next.version)) {
-        // This snapshot replaces every read started before its acknowledgement,
-        // even when the editor has navigated away in the meantime.
-        applied = issued
         display(next)
         setRefreshFailed(false)
       }
       // Opaque versions cannot order unrelated snapshots. Re-read after a
       // mismatch or overlapping request instead of assuming which is newer.
-      if (origin === visit && displayed.current !== next.version) applied = issued
       if (origin !== visit || pending || displayed.current !== next.version) load()
     }
     async function load() {
-      // Keep earlier reads usable if a later refresh fails. Once a newer read
-      // succeeds, an older response can no longer replace it.
-      const request = ++issued
-      pending++
+      // Issue order does not determine database snapshot order. Serialize
+      // reads per visit and combine refreshes requested during a pending read.
+      if (closed) return
+      if (pending) {
+        refreshQueued = true
+        return
+      }
+      const controller = new AbortController()
+      pending = controller
+      const timeout = setTimeout(() => controller.abort(), 15000)
       try {
         const res = await fetch('/api/catalog', {
           signal: controller.signal,
@@ -228,17 +229,21 @@ function App() {
         })
         if (!res.ok) throw new Error()
         const next = await res.json()
-        if (!controller.signal.aborted && request > applied && !superseded.has(next.version)) {
-          applied = request
+        if (!closed && !superseded.has(next.version)) {
           display(next)
-          if (request === issued) setRefreshFailed(false)
+          setRefreshFailed(false)
         }
       } catch (e) {
-        if (controller.signal.aborted || request !== issued) return
+        if (closed || refreshQueued) return
         if (ready || (route !== '/admin' && displayed.current)) setRefreshFailed(true)
         else setOffline(true)
       } finally {
-        pending--
+        clearTimeout(timeout)
+        pending = null
+        if (refreshQueued && !closed) {
+          refreshQueued = false
+          load()
+        }
       }
     }
     catalogView.current = { load, publish }
@@ -246,7 +251,8 @@ function App() {
     if (route !== '/admin') addEventListener('focus', load)
     return () => {
       catalogView.current = null
-      controller.abort()
+      closed = true
+      pending?.abort()
       removeEventListener('focus', load)
     }
   }, [route, visit])
