@@ -124,6 +124,11 @@ img[hidden] {
   border: 1px solid var(--gold);
 }
 .catalog-retry button { flex-shrink: 0; padding-inline: .8rem; }
+.admin-dialog .catalog-retry {
+  position: static;
+  transform: none;
+  width: 100%;
+}
 .wrap {
   width: min(87.5%, 1440px);
   margin-inline: auto;

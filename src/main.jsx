@@ -9,6 +9,7 @@ import { useNavigation, useMagnets } from './cinematic'
 import './gear.css'
 import { useMotion } from './motion'
 import Admin from './Admin'
+import { CatalogNotice } from './AdminOverlay'
 import { Catalog, Link } from './Page'
 import { Home, Projects } from './pages/Portfolio'
 import Devices from './pages/Devices'
@@ -197,6 +198,11 @@ function App() {
       // A save can arrive after navigation. Use it immediately if it succeeds
       // the displayed version, even if the follow-up request goes offline.
       superseded.add(previousVersion)
+      // Only a successful read in this Studio visit can enable its editors.
+      if (route === '/admin' && !ready) {
+        load()
+        return
+      }
       const matches = !displayed.current || displayed.current === previousVersion
       if (matches && !superseded.has(next.version)) {
         // This snapshot replaces every read started before its acknowledgement,
@@ -273,25 +279,28 @@ function App() {
     document.title =
       (pages[route] || 'Page unavailable') + ' | Visual Syndicate'
   }, [route])
+  const notice = refreshFailed && (
+    <div className="catalog-retry" role="status">
+      The catalogue may be out of date.
+      <button type="button" className="btn ghost" onClick={() => catalogView.current?.load()}>
+        Retry refresh
+      </button>
+    </div>
+  )
   return (
     <>
       <Catalog.Provider value={catalog?.content}>
-        {refreshFailed && (
-          <div className="catalog-retry" role="status">
-            The catalogue may be out of date.
-            <button className="btn ghost" onClick={() => catalogView.current?.load()}>
-              Retry refresh
-            </button>
-          </div>
-        )}
+        {notice}
         {route === '/admin' ? (
           <main>
-            <Admin
-              Brand={Brand}
-              catalog={studioVisit === visit ? catalog : null}
-              setCatalog={applyStudioSave}
-              offline={offline}
-            />
+            <CatalogNotice.Provider value={notice}>
+              <Admin
+                Brand={Brand}
+                catalog={studioVisit === visit ? catalog : null}
+                setCatalog={applyStudioSave}
+                offline={offline}
+              />
+            </CatalogNotice.Provider>
           </main>
         ) : (
           <>

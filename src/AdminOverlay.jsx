@@ -1,4 +1,7 @@
 import React, { useEffect, useRef } from 'react'
+
+// showModal makes the page-level retry button inert while an editor is open.
+export const CatalogNotice = React.createContext(null)
 import { X } from 'lucide-react'
 
 export default function Overlay({ title, close, children, busy }) {
@@ -33,6 +36,7 @@ export default function Overlay({ title, close, children, busy }) {
           <X />
         </button>
       </div>
+      <CatalogNotice.Consumer>{notice => notice}</CatalogNotice.Consumer>
       {children}
     </dialog>
   )
