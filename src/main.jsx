@@ -9,6 +9,7 @@ import { useNavigation, useMagnets } from './cinematic'
 import './gear.css'
 import { useMotion } from './motion'
 import Admin from './Admin'
+import { CatalogNotice } from './AdminOverlay'
 import { Catalog, Link } from './Page'
 import { Home, Projects } from './pages/Portfolio'
 import Devices from './pages/Devices'
@@ -169,10 +170,58 @@ function App() {
   }, [])
   const route = new URL(url).pathname.replace(/\/$/, '') || '/'
   const [catalog, setCatalog] = useState(null),
-    [offline, setOffline] = useState(false)
+    [offline, setOffline] = useState(false),
+    [refreshFailed, setRefreshFailed] = useState(false),
+    [studioVisit, setStudioVisit] = useState(null)
+  const displayed = useRef(null)
+  const catalogView = useRef(null)
+  function applyStudioSave(next, previousVersion) {
+    catalogView.current?.publish(next, previousVersion, visit)
+  }
   useEffect(() => {
-    const controller = new AbortController()
+    let closed = false
+    let pending = null
+    let refreshQueued = false
+    let ready = false
+    setRefreshFailed(false)
+    setOffline(false)
+    const superseded = new Set()
+    function display(next) {
+      displayed.current = next.version
+      setCatalog(prev => prev?.version === next.version ? prev : next)
+      ready = true
+      if (route === '/admin') setStudioVisit(visit)
+      setOffline(false)
+    }
+    function publish(next, previousVersion, origin) {
+      // A save can arrive after navigation. Use it immediately if it succeeds
+      // the displayed version, even if the follow-up request goes offline.
+      superseded.add(previousVersion)
+      // Only a successful read in this Studio visit can enable its editors.
+      if (route === '/admin' && !ready) {
+        load()
+        return
+      }
+      const matches = !displayed.current || displayed.current === previousVersion
+      if (matches && !superseded.has(next.version)) {
+        display(next)
+        setRefreshFailed(false)
+      }
+      // Opaque versions cannot order unrelated snapshots. Re-read after a
+      // mismatch or overlapping request instead of assuming which is newer.
+      if (origin !== visit || pending || displayed.current !== next.version) load()
+    }
     async function load() {
+      // Issue order does not determine database snapshot order. Serialize
+      // reads per visit and combine refreshes requested during a pending read.
+      if (closed) return
+      if (pending) {
+        refreshQueued = true
+        return
+      }
+      const controller = new AbortController()
+      pending = controller
+      const timeout = setTimeout(() => controller.abort(), 15000)
       try {
         const res = await fetch('/api/catalog', {
           signal: controller.signal,
@@ -180,21 +229,33 @@ function App() {
         })
         if (!res.ok) throw new Error()
         const next = await res.json()
-        if (!controller.signal.aborted) {
-          setCatalog((prev) => (prev?.version === next.version ? prev : next))
-          setOffline(false)
+        if (!closed && !superseded.has(next.version)) {
+          display(next)
+          setRefreshFailed(false)
         }
       } catch (e) {
-        if (!controller.signal.aborted) setOffline(true)
+        if (closed || refreshQueued) return
+        if (ready || (route !== '/admin' && displayed.current)) setRefreshFailed(true)
+        else setOffline(true)
+      } finally {
+        clearTimeout(timeout)
+        pending = null
+        if (refreshQueued && !closed) {
+          refreshQueued = false
+          load()
+        }
       }
     }
+    catalogView.current = { load, publish }
     load()
     if (route !== '/admin') addEventListener('focus', load)
     return () => {
-      controller.abort()
+      catalogView.current = null
+      closed = true
+      pending?.abort()
       removeEventListener('focus', load)
     }
-  }, [route])
+  }, [route, visit])
   const loaded = !!catalog
   useEffect(() => {
     if (loaded && route === '/' && location.hash === '#process') {
@@ -224,17 +285,28 @@ function App() {
     document.title =
       (pages[route] || 'Page unavailable') + ' | Visual Syndicate'
   }, [route])
+  const notice = refreshFailed && (
+    <div className="catalog-retry" role="status">
+      The catalogue may be out of date.
+      <button type="button" className="btn ghost" onClick={() => catalogView.current?.load()}>
+        Retry refresh
+      </button>
+    </div>
+  )
   return (
     <>
       <Catalog.Provider value={catalog?.content}>
+        {notice}
         {route === '/admin' ? (
           <main>
-            <Admin
-              Brand={Brand}
-              catalog={catalog}
-              setCatalog={setCatalog}
-              offline={offline}
-            />
+            <CatalogNotice.Provider value={notice}>
+              <Admin
+                Brand={Brand}
+                catalog={studioVisit === visit ? catalog : null}
+                setCatalog={applyStudioSave}
+                offline={offline}
+              />
+            </CatalogNotice.Provider>
           </main>
         ) : (
           <>

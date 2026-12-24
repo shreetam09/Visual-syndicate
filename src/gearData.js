@@ -200,14 +200,33 @@ export const models = [...originalModels, microphone, ...extraLenses, ...cameras
   }
 })].map(model => ({ ...model, source: sources[model.id] })).concat(equipment)
 
-// A Studio rename must never switch a saved item's model or manufacturer link.
+// Built-in IDs stay authoritative through Studio renames.
 const byId = new Map(models.map(model => [model.id, model]))
 const byName = new Map()
 for (const model of models) {
   byName.set(normalize(model.title), model)
   for (const alias of model.aliases || []) byName.set(normalize(alias), model)
 }
-export const modelFor = row => byId.get(row.id) ?? byName.get(normalize(row.title))
+export function modelFor(row) {
+  const builtIn = byId.get(row.id)
+  if (builtIn) return builtIn
+  const model = byName.get(normalize(row.title || '')) ?? byId.get(row.modelId)
+  if (model?.id === 'dji-rs-4' && row.type && row.type.trim().toLowerCase() !== 'motion') return
+  return model
+}
+
+// Carry an inferred association through a rename within Motion. Changing the
+// category or naming a different known model corrects a mistaken match.
+export function roninModelId(row, previous) {
+  if (byId.has(row.id) || !row.type) return
+  const candidate = previous ? { ...row, modelId: modelFor(previous)?.id } : row
+  if (modelFor(candidate)?.id === 'dji-rs-4') return 'dji-rs-4'
+}
+
+export function roninSource(row) {
+  const model = row && modelFor(row)
+  if (model?.id === 'dji-rs-4') return model.source
+}
 
 function upgradeLegacyGear(content) {
   const current = originalGear(content)
@@ -239,10 +258,25 @@ function upgradeLegacyGear(content) {
 
 export function withStudioGear(content) {
   const current = upgradeLegacyGear(content)
-  if (current.gearEdition >= 6) return current
-  const present = new Set(current.devices.map(row => modelFor(row)?.id))
+  if (current.gearEdition >= 7) return current
+  const devices = current.devices.map(row => {
+    const modelId = roninModelId(row)
+    return modelId ? { ...row, modelId } : row
+  })
+  const present = new Set(devices.map(row => modelFor(row)?.id))
+  const sample = devices.findIndex(row =>
+    row.id === 'gear-3' && row.sample && row.type === 'Motion' && row.title === 'Three-axis gimbal' &&
+    !row.image && !row.specUrl &&
+    row.text === 'A gimbal steadies the camera as the operator walks. Use it for smooth venue tours, tracking shots or a slow move around a product.',
+  )
+  if (sample >= 0) devices.splice(sample, 1)
+  // The RS 4 is new inventory even if the generic sample was removed earlier.
   const additions = equipment
-    .filter(model => !present.has(model.id))
+    .filter(model => model.edition > current.gearEdition && !present.has(model.id))
     .map(({ id, title, text, type }) => ({ id, title, text, type, sample: false }))
-  return { ...current, gearEdition: 6, devices: [...current.devices, ...additions] }
+  for (const row of additions) {
+    if (sample >= 0 && row.id === 'dji-rs-4') devices.splice(sample, 0, row)
+    else devices.push(row)
+  }
+  return { ...current, gearEdition: 7, devices }
 }

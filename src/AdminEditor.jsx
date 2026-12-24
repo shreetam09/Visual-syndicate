@@ -53,6 +53,9 @@ export default function Editor({ kind, label, dialog, close, save }) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     const data = Object.fromEntries(form)
+    // The current form leaves automatic links blank. A typed URL is deliberate,
+    // even when correcting a device that used to show that same URL.
+    if (kind === 'devices' && data.specUrl) data.explicitSpecUrl = true
     if (kind === 'pricing' && !remove) {
       data.price = Number(data.price)
       data.items = data.items
@@ -200,7 +203,7 @@ export default function Editor({ kind, label, dialog, close, save }) {
                   pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
                   placeholder="https://"
                   maxLength={1000}
-                  defaultValue={entry.specUrl || ''}
+                  defaultValue={entry.defaultSpec ? '' : entry.specUrl || ''}
                 />
                 <small>Leave blank to use the built-in link when available.</small>
               </label>

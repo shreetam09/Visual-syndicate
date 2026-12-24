@@ -30,7 +30,7 @@ Start with the feature in the table. All paths are relative to `src/`.
 | 3D collection, controls and rendering | `Gear.jsx`, `GearStage.jsx`, `gearMeshes.js` and `turntable.js` |
 | Lens pairing, mount rules and assembly | `Pairing.jsx`, `lensCompatibility.js`, `meshes/assembly.js` and `pairing.css` |
 | Cameras, lenses and the DJI microphone kit | `meshes/cameras.js`, `meshes/lenses.js` and `meshes/microphone.js` |
-| Microphones, lights, flashes and drones | `meshes/audio.js`, `meshes/lighting.js`, `meshes/flashes.js` and `meshes/drones.js` |
+| Microphones, lights, flashes, drones and gimbals | `meshes/audio.js`, `meshes/lighting.js`, `meshes/flashes.js`, `meshes/drones.js` and `meshes/gimbal.js` |
 | Shared geometry, displays and exploded views | `meshes/primitives.js` and `meshes/parts.js` |
 | Equipment descriptions and specifications | `gearData.js`, `lenses.js` and `equipment.js` |
 | Studio access, inbox and collections | `Admin.jsx` |
@@ -77,32 +77,40 @@ For a public deployment create a PostgreSQL database and set DATABASE_URL in you
 
 For a restricted runtime role, have the database owner provision the tables and the `enquiries_created` index from `server/schema.sql` before startup. On an existing installation the table owner must also run `ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text` once. Grant the runtime role schema usage, SELECT and INSERT on `enquiries`, and SELECT, INSERT and UPDATE on `studio`, including `gear` for column-specific grants. With those objects in place startup skips schema changes and checks all three permissions on `studio.gear`. Verify a catalogue read and a disposable Studio edit with the runtime role on staging before switching traffic.
 
-Include `studio.gear` in backups. It holds specification links and additional built-in equipment when the main catalogue would exceed 1,500,000 bytes.
+Include `studio.gear` in backups. It holds specification links, model associations for renamed Ronin entries and additional built-in equipment when the main catalogue would exceed 1,500,000 bytes.
+
+Edition 7 adds the DJI RS 4 once, even if Studio removed the generic gimbal sample earlier. It replaces an untouched sample and keeps edited samples. A matching Studio Ronin in Motion keeps its original ID, description, image and link override. To correct an inferred match on a custom entry, change its category or give it another known model’s name. The built-in RS 4 keeps its model through renames like other built-in equipment. To replace it with another product, remove it and add that product separately. Deleting the RS 4 in Studio keeps it out of the catalogue.
 
 ### Rolling back the Devices update
 
-After Studio saves a catalogue with gear edition 6, keep the edition 6 API and its source dependencies available. The edition 5 server can read these records but may reject edits with HTTP 413 near the storage limit because it counts the 16 new devices against the main payload.
+After Studio saves a catalogue with gear edition 7, keep the matching API and its source dependencies available. Earlier servers can read the records but may reject edits with HTTP 413 near the storage limit because they count newer devices against the main payload.
 
-1. Back up PostgreSQL and uploads together. Build the previous web client in a separate checkout.
-2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the edition 6 Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer lacks the new 3D illustrations.
+1. Back up PostgreSQL and uploads together. In a separate checkout of the previous web client (`efdbd90`), copy `src/Admin.jsx`, `src/AdminEditor.jsx`, `src/AdminOverlay.jsx`, `src/main.jsx` and `src/style.css` from this release into the same locations before building. This keeps the safeguards against stale responses and lets Studio distinguish a typed URL from a default.
+2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the current Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer shows a plain RS 4 card with the Studio link or the default DJI specifications link.
 3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
+
+If you already deployed the unmodified previous form, it sends a prefilled DJI link automatically. It cannot tell the server that you deliberately retyped that exact prefilled value. Use the rebuilt form above to save it as an override. To keep that link when changing to a different device in the old form, save the correction first, then enter the URL in a second edit.
 
 #### If the server must also return to edition 5
 
-Use the compatibility patch in a clean checkout of the previous release (`f1bae97`). It gives the older writer the exact default storage allowances for the 16 new devices. It keeps the existing limit on user content and leaves edition 5 catalogues at edition 5.
+Use the compatibility patch in a clean checkout of the edition 5 release (`f1bae97`). It gives the older writer the default storage allowances for the 17 new devices. It keeps the existing limit on user content and leaves edition 5 catalogues at edition 5.
 
-Set `release` to the local path of a separate checkout of this edition 6 release. From the clean edition 5 checkout, run
+Set `release` to the local path of a separate checkout of this edition 7 release. From the clean edition 5 checkout, run
 
 ```sh
 git apply --check "$release/scripts/edition-5-writer.patch"
 cp "$release/src/equipment.js" src/equipment.js
+cp "$release/src/gearData.js" src/gearData-v7.js
+cp "$release/src/main.jsx" src/main.jsx
+cp "$release/src/AdminOverlay.jsx" src/AdminOverlay.jsx
+cp "$release/src/style.css" src/style.css
 git apply "$release/scripts/edition-5-writer.patch"
 npm ci
 npm test
 npm run build
 ```
 
-Stop if the patch check fails. Include both the patched `server/studio.js` and `src/equipment.js` in the rollback build. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the edition 6 API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
+Stop if the patch check fails. Deploy the rebuilt client with the patched `server/studio.js`, `src/equipment.js` and `src/gearData-v7.js`. The last file lets the older server apply the same model correction rules without replacing its catalogue loader. Test a Studio save and reload on a staging copy of the upgraded database before deploying. If an unpatched rollback has already blocked edits, deploy the compatible build or restore the current API and reload Studio. Neither recovery path requires deleting equipment or replacing the catalogue.
 
 ## Artwork and motion
 
@@ -112,7 +120,7 @@ The first run uses seed data from src/catalog.js. After the first edit the datab
 
 On the Devices page, `src/GearStage.jsx` handles the viewer controls. `src/gearMeshes.js` builds the 3D models with Three.js, and `src/turntable.js` draws them using Canvas 2D. The same interactive viewer works with WebGL disabled.
 
-Choose **Sound**, **Lighting** or **Drones** and select a thumbnail. Use **Exploded view** to separate the illustrated parts and **Reassemble** to put them back together. Drag or press the arrow keys to rotate. Press Home while the canvas has focus to reset the view. A direct link such as `/devices?category=Drones&model=dji-air-3` opens a specific model.
+Choose **Motion**, **Sound**, **Lighting** or **Drones** and select a thumbnail. Use **Exploded view** to separate the illustrated parts and **Reassemble** to put them back together. Drag or press the arrow keys to rotate. Press Home while the canvas has focus to reset the view. The link `/devices?category=Motion&model=dji-rs-4` opens the DJI RS 4 gimbal.
 
 Open `/devices?view=pairing` or choose **Pair lenses**. The URL tracks the selected camera and lens. Use **Detach lens**, **Mount lens** or **Replay mount** to inspect the connection. Reduced motion skips the transition and hides replay.
 

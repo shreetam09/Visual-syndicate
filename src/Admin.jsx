@@ -213,15 +213,26 @@ function Collection({ access, kind, catalog, setCatalog }) {
   const [section, Icon, label] = sections[kind],
     rows = catalog.content[kind]
   const open = (entry = {}, remove = false) => {
-    setDialog({ entry, remove })
+    setDialog({ entry, remove, version: catalog.version })
     setNotice('')
   }
   const save = async (method, body) => {
+    // A background refresh can advance another entry while this draft is open.
+    // New entries have nothing to overwrite. Existing records must still match.
+    const original = dialog.entry
+    const latest = rows.find(row => row.id === original.id)
+    // Fields are scalar values or ordered lists of strings. Their keys can be
+    // returned in a different order after storage restores links and model IDs.
+    const keys = Object.keys(original)
+    const unchanged = latest && Object.keys(latest).length === keys.length &&
+      keys.every(key => Object.hasOwn(latest, key) &&
+        JSON.stringify(latest[key]) === JSON.stringify(original[key]))
+    const version = method === 'POST' || unchanged ? catalog.version : dialog.version
     const next = await request('content/' + kind, access.key, method, {
       ...body,
-      version: catalog.version,
+      version,
     })
-    setCatalog(next)
+    setCatalog(next, version)
     setDialog(null)
     setNotice(
       method === 'DELETE'
