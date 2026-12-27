@@ -20,6 +20,8 @@ import {
 import './admin.css'
 import Overlay from './AdminOverlay'
 import Editor from './AdminEditor'
+import { catalogImage } from './catalogFields.js'
+import { cleanSearch, InputError } from './inputValidation.js'
 
 const sections = {
   enquiries: ['Enquiries', Inbox],
@@ -67,12 +69,21 @@ function Enquiries({ access }) {
   const limit = 12
   useEffect(() => {
     const timer = setTimeout(() => {
-      setQuery(term.trim())
+      try {
+        setQuery(cleanSearch(term))
+      } catch (error) {
+        if (!(error instanceof InputError)) throw error
+        setQuery(null)
+      }
       setOffset(0)
     }, 240)
     return () => clearTimeout(timer)
   }, [term])
   useEffect(() => {
+    if (query === null) {
+      setError('Search using plain text without HTML or control characters.')
+      return
+    }
     const controller = new AbortController()
     setError('')
     setInbox(null)
@@ -272,8 +283,8 @@ function Collection({ access, kind, catalog, setCatalog }) {
       )}
       {rows.map((r) => (
         <div className="admin-row" key={r.id}>
-          {r.image ? (
-            <img alt="" src={r.image} />
+          {catalogImage(r.image) ? (
+            <img alt="" src={catalogImage(r.image)} />
           ) : (
             <span className="placeholder">
               <Icon />
@@ -368,7 +379,12 @@ export default function Admin({ Brand, catalog, setCatalog, offline }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                login(new FormData(e.currentTarget).get('key').trim())
+                const key = new FormData(e.currentTarget).get('key').trim()
+                if (!/^[\x20-\x7e]{32,512}$/.test(key)) {
+                  setError('Enter the admin key from the server environment.')
+                  return
+                }
+                login(key)
               }}
             >
               <label>
@@ -377,6 +393,7 @@ export default function Admin({ Brand, catalog, setCatalog, offline }) {
                   type="password"
                   name="key"
                   required
+                  maxLength={512}
                   autoComplete="current-password"
                 />
               </label>

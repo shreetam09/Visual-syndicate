@@ -67,6 +67,12 @@ The setup script creates a random 256-bit ADMIN_API_KEY in .env and preserves an
 - GET /api/admin/enquiries?offset=0 requires X-API-Key and returns up to 50 enquiries. Missing or invalid keys receive HTTP 401. Each process limits submissions and failed admin authentication attempts independently to eight per minute per IP.
 - The private hosted preview and local Node app have separate data. The preview uses a Worker, D1 and R2. Open /admin as the owner while the site is private. The first signed-in admin session binds a stable account ID. Check that binding before enabling any other visitors. A hosted STUDIO_OWNER_ID override must refer to the platform’s site-scoped identity. The Node app uses PostgreSQL and the private read API. Switching databases does not transfer existing records.
 
+## Input handling
+
+The contact form, Studio editor and inbox search use `src/inputValidation.js` in the browser and again on the server. Only the fields for the selected section are saved. Text fields accept plain text, preserve punctuation and normalize line endings. Keep using React text nodes for stored text. Check external links and local image paths with the helpers in `src/catalogFields.js` before rendering them, including records written by earlier clients.
+
+Keep SQL statements in `server/postgres.js` parameterized. Pass user values separately from SQL, including search terms, limits and offsets. The inbox accepts search terms up to 100 characters, limits from 1 to 50 and nonnegative integer offsets. Run `npm test` to exercise these rules on a disposable database.
+
 ## PostgreSQL and deployment
 
 With DATABASE_URL blank, a single Node process runs embedded PostgreSQL via PGlite. Data is kept in .data. Preserve this folder across restarts and do not run multiple processes against it.
@@ -85,7 +91,7 @@ Edition 7 adds the DJI RS 4 once, even if Studio removed the generic gimbal samp
 
 After Studio saves a catalogue with gear edition 7, keep the matching API and its source dependencies available. Earlier servers can read the records but may reject edits with HTTP 413 near the storage limit because they count newer devices against the main payload.
 
-1. Back up PostgreSQL and uploads together. In a separate checkout of the previous web client (`efdbd90`), copy `src/Admin.jsx`, `src/AdminEditor.jsx`, `src/AdminOverlay.jsx`, `src/main.jsx` and `src/style.css` from this release into the same locations before building. This keeps the safeguards against stale responses and lets Studio distinguish a typed URL from a default.
+1. Back up PostgreSQL and uploads together. In a separate checkout of the previous web client (`efdbd90`), copy `src/Admin.jsx`, `src/AdminEditor.jsx`, `src/AdminOverlay.jsx`, `src/catalogFields.js`, `src/inputValidation.js`, `src/main.jsx` and `src/style.css` from this release into the same locations before building. This keeps the safeguards against stale responses and lets Studio distinguish a typed URL from a default.
 2. To roll back the interface, deploy only that build’s `dist/client` directory alongside the current Node server. Keep the server’s `src` files, database and uploads in place. The previous viewer shows a plain RS 4 card with the Studio link or the default DJI specifications link.
 3. Reload open Studio tabs. On a staging copy, verify an edit and reload the catalogue to check that the devices and their links remain intact.
 

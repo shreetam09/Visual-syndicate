@@ -1,0 +1,115 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { api } from './api.js'
+import { openPostgres } from './postgres.js'
+import { catalogImage, profileUrl } from '../src/catalogFields.js'
+import { cleanEntry, cleanEnquiry, cleanSearch, InputError } from '../src/inputValidation.js'
+
+const contact = {
+  name: "  D'Souza & ଓଡ଼ିଶା  ",
+  email: '  client+video@example.org ',
+  service: 'Filmmaking',
+  brief: '  Plan 100% of our summer shoot; use the title "Select".\r\nBudget < 5000.  ',
+}
+const key = randomBytes(32).toString('hex')
+const request = (db, path, body, ip = 'input-checks') => api(new Request('https://studio.test/api/' + path, {
+  method: body ? 'POST' : 'GET',
+  headers: { 'Content-Type': 'application/json', 'X-Studio-Request': '1', 'X-API-Key': key },
+  body: body && JSON.stringify(body),
+}), { db, adminKey: key, ip })
+
+test('contact and search keep punctuation, Unicode and line breaks as data', () => {
+  assert.deepEqual(cleanEnquiry(contact), {
+    name: contact.name.trim(), email: contact.email.trim(), service: contact.service,
+    brief: contact.brief.trim().replace('\r\n', '\n'),
+  })
+  assert.equal(cleanSearch("  O'Neil; 100%_  "), "O'Neil; 100%_")
+  assert.throws(() => cleanSearch('x'.repeat(101)), InputError)
+  assert.throws(() => cleanSearch('a\u0000b'), InputError)
+  for (const field of [
+    { name: '   ' }, { brief: '     too short     ' }, { name: 'a\nb' },
+    { email: 'user@example.org\nextra' }, { email: 'a@b..c' }, { brief: '\u0000Invalid brief' },
+    { name: '\ud800' }, { service: [] }, { brief: { text: 'This is not a string' } },
+  ]) assert.throws(() => cleanEnquiry({ ...contact, ...field }), InputError)
+})
+
+test('Studio rejects invalid optional fields, invalid flags and non-text content', () => {
+  const item = { title: '  Motion study ', type: ' Video ', text: 'Cut 1\r\nCut 2' }
+  const cleaned = cleanEntry('projects', {
+    ...item, image: 'ignored', id: 'ignored', link: 'HTTPS://EXAMPLE.ORG/film?a=1&b=2',
+  })
+  assert.deepEqual(cleaned, {
+    title: 'Motion study', type: 'Video', text: 'Cut 1\nCut 2',
+    link: 'https://example.org/film?a=1&b=2', concept: false,
+  })
+  const team = { name: 'Sam', role: 'Photographer' }
+  const pricing = { price: 0, name: 'Studio', tagline: 'Details', items: ['Tripod'] }
+  for (const [kind, entry] of [
+    ['team', { ...team, text: '<b>Biography</b>' }],
+    ['team', { ...team, text: 'a'.repeat(1501) }],
+    ['team', { ...team, role: 'Role\tOther' }],
+    ['team', { ...team, instagram: 'https://instagram.com.example.org/user' }],
+    ['projects', { ...item, title: '<i>Title</i>' }],
+    ['projects', { ...item, link: 'https://example.org/' + 'a'.repeat(1000) }],
+    ['projects', { ...item, link: ['https://example.org'] }],
+    ['devices', { ...item, specUrl: false }],
+    ['devices', { ...item, text: 'Line\u0007bell' }],
+    ['devices', { ...item, sample: 'false' }],
+    ['pricing', { ...pricing, items: ['<b>bold</b>'] }],
+    ['pricing', { ...pricing, price: 1.5 }],
+    ['pricing', { ...pricing, items: Array(16).fill('Item') }],
+  ]) assert.throws(() => cleanEntry(kind, entry), InputError)
+})
+
+test('only valid web destinations and local catalogue images render', () => {
+  for (const address of [
+    'javascript:', 'data:text/plain,example', '//example.org', 'http://example.org',
+    'https://user@example.org', 'https://example.org/<b>', 'https://example.org/\t',
+    'https:///example.org', 'https://example.org\\example', 'https://example.org/\u0000',
+  ]) {
+    assert.equal(profileUrl('portfolio', address), null)
+    assert.equal(catalogImage(address), undefined)
+  }
+  assert.equal(profileUrl('linkedin', 'https://www.linkedin.com/in/artist'), 'https://www.linkedin.com/in/artist')
+  for (const path of ['/study-0.webp', '/api/media/345af703-3892-4037-a8f7-f952ab6d1602.jpg'])
+    assert.equal(catalogImage(path), path)
+  for (const path of ['//example.org/img.jpg', '/page.html', '/api/admin/session', '/../a.webp', '/photo.svg'])
+    assert.equal(catalogImage(path), undefined)
+})
+
+test('direct API requests enforce form rules and never write rejected entries', async () => {
+  const db = { readCatalog: async () => null }
+  for (const field of [{ name: '<b>Client</b>' }, { email: 'x@a.' }, { brief: 'Title\u0000' }])
+    assert.equal((await request(db, 'enquiries', { ...contact, ...field })).status, 400)
+  const { version } = await (await request(db, 'catalog')).json()
+  for (const [kind, entry] of [
+    ['team', { name: 'Jo', role: 'Artist', text: '<i>notes</i>' }],
+    ['projects', { title: 'Title', type: 'Film', text: 'Notes', link: 'data:text/plain,test' }],
+    ['devices', { title: 'Kit', type: '<em>Motion</em>', text: 'Notes' }],
+    ['pricing', { name: 'A', tagline: 'T', price: '123', items: ['First'] }],
+  ]) {
+    const result = await request(db, 'admin/content/' + kind, { version, entry })
+    assert.equal(result.status, 400)
+  }
+  for (const query of ['offset=1abc', 'limit=51', 'limit=-1', 'q=%00', 'q=%3Cb%3Etest%3C%2Fb%3E'])
+    assert.equal((await request(db, 'admin/enquiries?' + query)).status, 400)
+})
+
+test('PostgreSQL stores and searches punctuation literally and keeps records separate', async t => {
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const first = await request(db, 'enquiries', contact, 'db-text')
+  assert.equal(first.status, 201)
+  const { id } = await first.json()
+  const second = { ...contact, name: 'Different client', brief: 'Another film enquiry.' }
+  assert.equal((await request(db, 'enquiries', second, 'db-text')).status, 201)
+  for (const q of ["D'Souza", '100%', 'shoot;', '"Select"']) {
+    const result = await request(db, 'admin/enquiries?' + new URLSearchParams({ q }))
+    const { total, enquiries } = await result.json()
+    assert.equal(total, 1)
+    assert.equal(enquiries[0].id, id)
+    assert.equal(enquiries[0].brief, cleanEnquiry(contact).brief)
+  }
+  assert.equal((await db.inbox(0, '', 10)).total, 2)
+})

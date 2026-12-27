@@ -1,11 +1,12 @@
 import React from 'react'
 import { Clapperboard, Focus, ScanLine } from 'lucide-react'
-import { profileUrl } from '../catalogFields.js'
+import { catalogImage, profileUrl } from '../catalogFields.js'
 import { useCatalog, Eyebrow, Page } from '../Page'
 
 function Portrait({ member }) {
-  return member.image
-    ? <img src={member.image} alt={member.name} />
+  const src = catalogImage(member.image)
+  return src
+    ? <img src={src} alt={member.name} />
     : <div className="initials">{member.name.charAt(0)}</div>
 }
 
