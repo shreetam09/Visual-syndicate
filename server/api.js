@@ -121,11 +121,12 @@ export async function api(
       if (error instanceof InputError) return fail(400, error.message)
       throw error
     }
-    const { name, email, service, brief } = enquiry
-    const services = servicesFor(
-      db?.readCatalog ? (await catalog(db)).content : initialCatalog,
-    )
-    if (!services.includes(service)) return fail(400, unavailableService)
+    const { name, email, brief } = enquiry
+    const current = db?.readCatalog ? (await catalog(db)).content : initialCatalog
+    // A pre-upgrade form can still select a legacy package. Resolve the exact
+    // name from the stored catalogue, never an arbitrary label from the client.
+    const service = servicesFor(current, { includeLegacy: true }).find(label => label === enquiry.service)
+    if (!service) return fail(400, unavailableService)
     const id = crypto.randomUUID(),
       created = new Date().toISOString()
     await db.insert([id, created, owner, name, email, service, brief])

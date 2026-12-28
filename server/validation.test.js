@@ -39,9 +39,9 @@ test('contact and search keep punctuation, Unicode and line breaks as data', () 
 
 test('Studio preserves existing header-compatible credentials and rejects invalid headers', async () => {
   const legacy = key + 'é'
-  assert.equal(studioKey(' ' + legacy + '\t'), legacy)
+  assert.equal(studioKey('\u00a0 ' + legacy + '\t\u2003'), legacy)
   assert.equal(studioKey(key.repeat(8)), key.repeat(8))
-  for (const value of [key.slice(0, 31), key.repeat(9), key + '\n', key + '\0', key + '€'])
+  for (const value of [key.slice(0, 31), key.repeat(9), key + '\nx', key + '\0', key + '€'])
     assert.equal(studioKey(value), null)
   const req = new Request('https://studio.test/api/admin/session', {
     method: 'POST',
@@ -50,25 +50,37 @@ test('Studio preserves existing header-compatible credentials and rejects invali
   assert.equal((await api(req, { db: {}, adminKey: legacy, ip: 'legacy-key' })).status, 200)
 })
 
-test('Pricing, Contact and the API agree on legacy packages without changing Studio data', async () => {
+test('briefs preserve editing cues as literal text and still reject HTML', () => {
+  const brief = 'Open on the couple <fade> then <CUT> to the stage.'
+  assert.equal(cleanEnquiry({ ...contact, brief }).brief, brief)
+  for (const suffix of ['<b>End</b>', '<fade duration="2">']) {
+    assert.throws(() => cleanEnquiry({ ...contact, brief: brief + suffix }), InputError)
+  }
+})
+
+test('legacy quote forms can still request an exact existing package without changing Studio data', async () => {
   const legacy = '<b>Film</b>'
   const valid = 'Photo  & Film'
   const pricing = [legacy, valid, '  Padded ', ''].map(name => ({ name }))
   const catalog = { ...initialCatalog, pricing }
+  const saved = []
   const db = {
     readCatalog: async () => ({ version: 'legacy', payload: JSON.stringify(catalog) }),
-    insert: async row => assert.equal(row[5], valid),
+    insert: async row => saved.push(row[5]),
   }
   assert.deepEqual(quotablePackages(catalog), [pricing[1]])
   assert.deepEqual(servicesFor(catalog), [valid, 'Design', 'Custom project'])
   const response = await request(db, 'catalog')
   assert.deepEqual((await response.json()).content.pricing, pricing)
-  for (const service of [legacy, 'Padded']) {
+  for (const service of ['<b>Unknown</b>', 'Padded']) {
     const rejected = await request(db, 'enquiries', { ...contact, service }, 'legacy')
     assert.equal(rejected.status, 400)
     assert.match((await rejected.json()).error, /Choose Custom project/)
   }
-  assert.equal((await request(db, 'enquiries', { ...contact, service: valid }, 'legacy')).status, 201)
+  for (const service of [legacy, valid]) {
+    assert.equal((await request(db, 'enquiries', { ...contact, service }, 'legacy')).status, 201)
+  }
+  assert.deepEqual(saved, [legacy, valid])
 })
 
 test('Studio rejects invalid optional fields, invalid flags and non-text content', () => {

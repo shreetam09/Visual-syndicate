@@ -6,14 +6,16 @@ export class InputError extends Error {}
 
 const nonText = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ud800-\udfff]/u
 const markup = /<(?:\/?[a-z][\w:-]*(?:[\s/>]|$)|[!?])/i
+const editCue = /<(?:fade(?: in| out)?|cut|dissolve|wipe|hold|pause)>/gi
 
-function text(value, label, max, { optional = false, multiline = false } = {}) {
+function text(value, label, max, { optional = false, multiline = false, cues = false } = {}) {
   if (optional && value === undefined) return ''
   if (typeof value !== 'string' || value.length > max)
     throw new InputError(label + ' must be text up to ' + max + ' characters.')
   if (nonText.test(value) || (!multiline && /[\r\n\t\u2028\u2029]/.test(value)))
     throw new InputError('Remove control characters from ' + label.toLowerCase() + '.')
-  if (markup.test(value))
+  // Recognize literal editing cues only in briefs. Keep the original text.
+  if (markup.test(cues ? value.replace(editCue, ' ') : value))
     throw new InputError('Use plain text without HTML in ' + label.toLowerCase() + '.')
   const cleaned = value.replace(/\r\n?/g, '\n').trim()
   if (!optional && !cleaned) throw new InputError(label + ' is required.')
@@ -25,10 +27,10 @@ export function cleanSearch(value) {
 }
 
 // The HTTP header can carry Latin-1 bytes and internal horizontal tabs.
-// Only strip the surrounding whitespace that the transport strips.
+// Trim pasted whitespace as the previous sign-in form did.
 export function studioKey(value) {
   if (typeof value !== 'string') return null
-  const key = value.replace(/^[ \t]+|[ \t]+$/g, '')
+  const key = value.trim()
   return /^[\t\x20-\x7e\x80-\xff]{32,512}$/.test(key) ? key : null
 }
 
@@ -47,8 +49,9 @@ export function quotablePackages(catalog) {
   })
 }
 
-export function servicesFor(catalog) {
-  const names = quotablePackages(catalog).map(pkg => pkg.name)
+export function servicesFor(catalog, { includeLegacy = false } = {}) {
+  const packages = includeLegacy ? catalog.pricing : quotablePackages(catalog)
+  const names = packages.map(pkg => pkg.name)
   return [...new Set([...names, 'Design', 'Custom project'])]
 }
 
@@ -58,15 +61,12 @@ export const unavailableService =
 export function cleanEnquiry(input) {
   const name = text(input?.name, 'Name', 100)
   const email = text(input?.email, 'Email', 254)
-  let service
-  try {
-    service = text(input?.service, 'Service', 80)
-  } catch (error) {
-    // A form opened before a catalogue update may offer an obsolete label.
-    if (error instanceof InputError) throw new InputError(unavailableService)
-    throw error
-  }
-  const brief = text(input?.brief, 'Project brief', 3000, { multiline: true })
+  // A selection is an enum. Both callers must match it to the catalogue.
+  const service = input?.service
+  if (typeof service !== 'string' || !service.trim() || service.length > 80 ||
+      nonText.test(service) || /[\r\n\t\u2028\u2029]/.test(service))
+    throw new InputError(unavailableService)
+  const brief = text(input?.brief, 'Project brief', 3000, { multiline: true, cues: true })
   const [local, domain, ...extra] = email.split('@')
   const labels = domain?.split('.')
   if (extra.length || !labels || labels.length < 2 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}$/i.test(local) ||
