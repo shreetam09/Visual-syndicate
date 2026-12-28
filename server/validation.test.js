@@ -51,7 +51,7 @@ test('Studio preserves existing header-compatible credentials and rejects invali
 })
 
 test('briefs preserve editing cues as literal text and still reject HTML', () => {
-  const brief = 'Open on the couple <fade> then <CUT> to the stage.'
+  const brief = 'Open on the couple <fade> then <CUT> to the stage and <zoom>.'
   assert.equal(cleanEnquiry({ ...contact, brief }).brief, brief)
   for (const suffix of ['<b>End</b>', '<fade duration="2">']) {
     assert.throws(() => cleanEnquiry({ ...contact, brief: brief + suffix }), InputError)
@@ -144,8 +144,25 @@ test('direct API requests enforce form rules and never write rejected entries', 
     const result = await request(db, 'admin/content/' + kind, { version, entry })
     assert.equal(result.status, 400)
   }
-  for (const query of ['offset=1abc', 'limit=51', 'limit=-1', 'q=%00', 'q=%3Cb%3Etest%3C%2Fb%3E'])
+  for (const query of ['offset=1abc', 'limit=51', 'limit=-1', 'q=%00', 'q=%09', 'q=' + 'a'.repeat(101)])
     assert.equal((await request(db, 'admin/enquiries?' + query)).status, 400)
+})
+
+test('Studio finds literal editing cues and legacy package labels in PostgreSQL', async t => {
+  const db = await openPostgres(null, 'memory://')
+  t.after(() => db.close())
+  const legacy = '<b>Film</b>'
+  const brief = 'Begin with <fade> and close with <zoom>.'
+  const submitted = await request(db, 'enquiries', { ...contact, brief }, 'db-cues')
+  assert.equal(submitted.status, 201)
+  const { id } = await submitted.json()
+  const oldId = crypto.randomUUID()
+  await db.insert([oldId, new Date().toISOString(), null, 'Jo', contact.email.trim(), legacy, 'Film day at the studio'])
+  for (const [q, expected] of [['<fade>', id], ['<zoom>', id], [legacy, oldId]]) {
+    const result = await request(db, 'admin/enquiries?' + new URLSearchParams({ q }))
+    assert.equal(result.status, 200)
+    assert.deepEqual((await result.json()).enquiries.map(row => row.id), [expected])
+  }
 })
 
 test('PostgreSQL stores and searches punctuation literally and keeps records separate', async t => {

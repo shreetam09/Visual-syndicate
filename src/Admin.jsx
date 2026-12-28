@@ -81,7 +81,7 @@ function Enquiries({ access }) {
   }, [term])
   useEffect(() => {
     if (query === null) {
-      setError('Search using plain text without HTML or control characters.')
+      setError('Search using up to 100 characters without control characters.')
       return
     }
     const controller = new AbortController()

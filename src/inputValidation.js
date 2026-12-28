@@ -6,7 +6,7 @@ export class InputError extends Error {}
 
 const nonText = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ud800-\udfff]/u
 const markup = /<(?:\/?[a-z][\w:-]*(?:[\s/>]|$)|[!?])/i
-const editCue = /<(?:fade(?: in| out)?|cut|dissolve|wipe|hold|pause)>/gi
+const editCue = /<(?:(?:fade|zoom)(?: in| out)?|cut|dissolve|wipe|hold|pause|pan|tilt)>/gi
 
 function text(value, label, max, { optional = false, multiline = false, cues = false } = {}) {
   if (optional && value === undefined) return ''
@@ -22,8 +22,13 @@ function text(value, label, max, { optional = false, multiline = false, cues = f
   return cleaned
 }
 
-export function cleanSearch(value) {
-  return text(value, 'Search', 100, { optional: true })
+// This is a bound substring query, never HTML or published content. It must
+// be able to match literal cues and old catalogue labels in stored enquiries.
+export function cleanSearch(value = '') {
+  if (typeof value !== 'string' || value.length > 100 ||
+      nonText.test(value) || /[\r\n\t\u2028\u2029]/.test(value))
+    throw new InputError('Search using up to 100 characters without control characters.')
+  return value.trim()
 }
 
 // The HTTP header can carry Latin-1 bytes and internal horizontal tabs.

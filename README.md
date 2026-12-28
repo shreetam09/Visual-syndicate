@@ -85,7 +85,9 @@ Check package names in Studio after upgrading. Pricing and Contact hide packages
 
 An already-open quote form can still submit an exact single-line legacy package name while it exists in Studio. The server uses the stored name. If the package has been removed or renamed, the API prompts the visitor to choose **Custom project** and send again. The form retains their brief.
 
-Briefs support literal editing cues such as `<fade>` and `<cut>`. These are saved and displayed as text. HTML formatting is rejected.
+Briefs support literal editing cues for fade, zoom, cut, dissolve, wipe, hold, pause, pan and tilt. Fade and zoom can include in or out. Other tag-like text is rejected. Use square brackets for other cues. Inbox search treats queries as literal text so it can find these cues and old package names.
+
+Studio validates the entire entry on every save, including a cover change. Correct any legacy fields that fail validation before saving. Package labels containing control characters require correction even for older quote forms.
 
 For a restricted runtime role, have the database owner provision the tables and the `enquiries_created` index from `server/schema.sql` before startup. On an existing installation the table owner must also run `ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text` once. Grant the runtime role schema usage, SELECT and INSERT on `enquiries`, and SELECT, INSERT and UPDATE on `studio`, including `gear` for column-specific grants. With those objects in place startup skips schema changes and checks all three permissions on `studio.gear`. Verify a catalogue read and a disposable Studio edit with the runtime role on staging before switching traffic.
 
