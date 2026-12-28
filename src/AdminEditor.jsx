@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ImagePlus } from 'lucide-react'
-import { profileUrl } from './catalogFields.js'
+import { catalogImage, profileUrl } from './catalogFields.js'
+import { cleanEntry } from './inputValidation.js'
 import Overlay from './AdminOverlay'
 
 async function compress(file) {
@@ -33,7 +34,7 @@ export default function Editor({ kind, label, dialog, close, save }) {
     [photo, setPhoto] = useState(''),
     [clear, setClear] = useState(false)
   const title = (remove ? 'Remove ' : entry.id ? 'Edit ' : 'Add ') + label
-  const image = photo || (!clear && entry.image)
+  const image = photo || (!clear && catalogImage(entry.image))
   async function upload(e) {
     const file = e.target.files[0]
     if (!file) return
@@ -53,11 +54,9 @@ export default function Editor({ kind, label, dialog, close, save }) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     const data = Object.fromEntries(form)
-    // The current form leaves automatic links blank. A typed URL is deliberate,
-    // even when correcting a device that used to show that same URL.
-    if (kind === 'devices' && data.specUrl) data.explicitSpecUrl = true
+    if (busy) return
     if (kind === 'pricing' && !remove) {
-      data.price = Number(data.price)
+      data.price = data.price === '' ? NaN : Number(data.price)
       data.items = data.items
         .split('\n')
         .map((x) => x.trim())
@@ -68,9 +67,15 @@ export default function Editor({ kind, label, dialog, close, save }) {
     setError('')
     setBusy(true)
     try {
+      const cleaned = remove ? undefined : cleanEntry(kind, data)
+      if (!remove && kind === 'devices') {
+        // A blank field explicitly clears a saved override. Omission preserves it.
+        if (cleaned.specUrl) cleaned.explicitSpecUrl = true
+        else cleaned.specUrl = ''
+      }
       await save(remove ? 'DELETE' : entry.id ? 'PUT' : 'POST', {
         id: entry.id,
-        entry: data,
+        entry: cleaned,
         photo,
         removeImage: clear,
       })
@@ -155,6 +160,7 @@ export default function Editor({ kind, label, dialog, close, save }) {
                   <textarea
                     rows={4}
                     name="items"
+                    maxLength={2414}
                     required
                     defaultValue={entry.items?.join('\n')}
                   />
@@ -178,7 +184,7 @@ export default function Editor({ kind, label, dialog, close, save }) {
                   <input
                     name="link"
                     type="url"
-                    pattern="https://.+"
+                    pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
                     placeholder="https://"
                     maxLength={1000}
                     defaultValue={entry.link}

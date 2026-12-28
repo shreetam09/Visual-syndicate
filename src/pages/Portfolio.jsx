@@ -4,6 +4,7 @@ import { KineticTitle, FocusFrame, expandProject } from '../cinematic'
 import { Star } from '../motion'
 import { useCatalog, Link, contact, Eyebrow, Invite, Page, Filters } from '../Page'
 import ProductionLine from '../ProductionLine'
+import { catalogImage, profileUrl } from '../catalogFields.js'
 
 export function Home() {
   const { projects } = useCatalog()
@@ -153,7 +154,7 @@ function Reel({ onClose }) {
         {scenes.map((s, i) => (
           <img
             key={i}
-            src={s.image}
+            src={catalogImage(s.image)}
             alt={s.title || 'Visual Syndicate'}
             hidden={i !== current}
           />
@@ -191,6 +192,7 @@ const projectLabel = project =>
 function Gallery({ list }) {
   const origin = useRef(null)
   const [active, setActive] = useState(null)
+  const projectUrl = profileUrl('portfolio', active?.link)
   return (
     <div className="gallery">
       {!list.length && <p>New work coming soon.</p>}
@@ -200,7 +202,7 @@ function Gallery({ list }) {
           setActive(p)
         }}>
           <div className="cover">
-            <img src={p.image} alt="" loading="lazy" />
+            <img src={catalogImage(p.image)} alt="" loading="lazy" />
             <span>
               <Plus />
             </span>
@@ -216,15 +218,15 @@ function Gallery({ list }) {
           origin={origin.current}
           kind="projectDetails"
         >
-          <img src={active.image} alt={active.title} />
+          <img src={catalogImage(active.image)} alt={active.title} />
           <div className="details">
             <Eyebrow>{projectLabel(active)}</Eyebrow>
             <h2>{active.title}</h2>
             <p>{active.text}</p>
-            {active.link && (
+            {projectUrl && (
               <a
                 className="more project-out"
-                href={active.link}
+                href={projectUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >

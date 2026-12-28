@@ -5,6 +5,7 @@ import { transition } from '../motion'
 import '../pairing.css'
 import SpecsLink from '../SpecsLink'
 import { modelFor } from '../gearData'
+import { catalogImage } from '../catalogFields.js'
 import { useCatalog, Eyebrow, Filters, Invite } from '../Page'
 
 const Gear = React.lazy(() => import('../Gear'))
@@ -154,7 +155,8 @@ export default function Devices({ replaceUrl }) {
             )}
             <div className="equipment">
               {other.map(device => {
-                const { id, type, title, text, image, sample } = device
+                const { id, type, title, text, sample } = device
+                const image = catalogImage(device.image)
                 const Icon = Object.hasOwn(icons, type) ? icons[type] : Camera
                 return (
                   <article key={id}>

@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react'
 import { Link2 } from 'lucide-react'
 import { reducedMotion } from './motion'
 import SpecsLink from './SpecsLink'
+import { catalogImage } from './catalogFields.js'
 import { compareLenses } from './lensCompatibility'
 import { Stage, Thumb } from './GearStage'
 import Pairing from './Pairing'
@@ -70,9 +71,9 @@ function Collection({ items, kits, onPair, onPick }) {
                 })
             }}
           >
-            {row.image ? (
+            {catalogImage(row.image) ? (
               <span className="gear-thumb">
-                <img src={row.image} alt="" />
+                <img src={catalogImage(row.image)} alt="" />
               </span>
             ) : (
               <Thumb key={m.id} model={m} />

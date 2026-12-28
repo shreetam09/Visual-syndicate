@@ -1,8 +1,7 @@
 import { initialCatalog } from '../src/catalog.js'
-import { servicesFor } from '../src/catalogFields.js'
 import { catalog, change, fail, respond } from './studio.js'
+import { cleanEnquiry, cleanSearch, InputError, servicesFor, unavailableService } from '../src/inputValidation.js'
 
-const clean = (v) => (typeof v === 'string' ? v.trim() : '')
 const attempts = new Map()
 function limited(ip) {
   const now = Date.now()
@@ -66,22 +65,23 @@ export async function api(
     if (pathname === '/api/admin/session' && req.method === 'POST')
       return respond(200, { authenticated: true, hosted: !!authorize })
     if (pathname === '/api/admin/enquiries' && req.method === 'GET') {
-      const offset = Math.max(
-        0,
-        Math.min(parseInt(searchParams.get('offset'), 10) || 0, 2147483647),
-      )
-      const limit = Math.max(
-        1,
-        Math.min(parseInt(searchParams.get('limit'), 10) || 50, 50),
-      )
-      return respond(
-        200,
-        await db.inbox(
-          offset,
-          (searchParams.get('q') || '').trim().slice(0, 100),
-          limit,
-        ),
-      )
+      const pageNumber = (key, fallback, min, max) => {
+        if (!searchParams.has(key)) return fallback
+        const value = searchParams.get(key)
+        if (!/^\d{1,10}$/.test(value) || Number(value) < min || Number(value) > max)
+          throw new InputError('Invalid inbox pagination.')
+        return Number(value)
+      }
+      let search, offset, limit
+      try {
+        search = cleanSearch(searchParams.get('q') ?? '')
+        offset = pageNumber('offset', 0, 0, 2147483647)
+        limit = pageNumber('limit', 50, 1, 50)
+      } catch (error) {
+        if (error instanceof InputError) return fail(400, error.message)
+        throw error
+      }
+      return respond(200, await db.inbox(offset, search, limit))
     }
     if (pathname.startsWith('/api/admin/content/'))
       return change(req, db, media, pathname.split('/').at(-1))
@@ -102,7 +102,7 @@ export async function api(
       const reader = req.body.getReader()
       let size = 0,
         raw = ''
-      const decoder = new TextDecoder()
+      const decoder = new TextDecoder('utf-8', { fatal: true })
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
@@ -114,28 +114,19 @@ export async function api(
     } catch {
       return fail(400, 'Could not read this submission.')
     }
-    const [name, email, service, brief] = [
-      'name',
-      'email',
-      'service',
-      'brief',
-    ].map((k) => clean(data?.[k]))
-    if (
-      !name ||
-      name.length > 100 ||
-      email.length > 254 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      [name, email, brief].some((v) => v.includes('\0'))
-    )
-      return fail(400, 'Enter your name and a valid email address.')
-    const services = servicesFor(
-      db?.readCatalog ? (await catalog(db)).content : initialCatalog,
-    )
-    if (!services.includes(service) || brief.length < 10 || brief.length > 3000)
-      return fail(
-        400,
-        'Choose a service and include a brief of 10–3000 characters.',
-      )
+    let enquiry
+    try {
+      enquiry = cleanEnquiry(data)
+    } catch (error) {
+      if (error instanceof InputError) return fail(400, error.message)
+      throw error
+    }
+    const { name, email, brief } = enquiry
+    const current = db?.readCatalog ? (await catalog(db)).content : initialCatalog
+    // A pre-upgrade form can still select a legacy package. Resolve the exact
+    // name from the stored catalogue, never an arbitrary label from the client.
+    const service = servicesFor(current, { includeLegacy: true }).find(label => label === enquiry.service)
+    if (!service) return fail(400, unavailableService)
     const id = crypto.randomUUID(),
       created = new Date().toISOString()
     await db.insert([id, created, owner, name, email, service, brief])

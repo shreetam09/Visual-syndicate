@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Check, Plus, MapPin } from 'lucide-react'
-import { servicesFor } from '../catalogFields.js'
+import { cleanEnquiry, InputError, servicesFor, unavailableService } from '../inputValidation.js'
 import { useCatalog, Eyebrow } from '../Page'
 import ParticleVoid from '../ParticleVoid'
 
@@ -20,10 +20,11 @@ export default function Contact() {
   async function send(e) {
     e.preventDefault()
     if (busy) return
-    const data = Object.fromEntries(new FormData(e.currentTarget))
     setBusy(true)
     setError('')
     try {
+      const data = cleanEnquiry(Object.fromEntries(new FormData(e.currentTarget)))
+      if (!services.includes(data.service)) throw new InputError(unavailableService)
       const res = await fetch('/api/enquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -32,10 +33,9 @@ export default function Contact() {
       const json = await res.json()
       if (!res.ok) setError(json.error || 'Please try again.')
       else setReceipt(json.id)
-    } catch {
-      setError(
-        'Could not reach the studio. Check your connection and try again.',
-      )
+    } catch (err) {
+      setError(err instanceof InputError ? err.message :
+        'Could not reach the studio. Check your connection and try again.')
     } finally {
       setBusy(false)
     }
@@ -116,7 +116,7 @@ export default function Contact() {
                 Select a service
               </option>
               {services.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>{s}</option>
               ))}
             </select>
           </label>

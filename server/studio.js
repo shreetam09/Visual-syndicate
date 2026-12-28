@@ -1,6 +1,6 @@
 import { roninModelId, roninSource, withStudioGear } from '../src/gearData.js'
 import { initialCatalog } from '../src/catalog.js'
-import { profileUrl } from '../src/catalogFields.js'
+import { cleanEntry, InputError } from '../src/inputValidation.js'
 
 export const respond = (status, data) =>
   Response.json(data, {
@@ -109,74 +109,11 @@ const conflict = () =>
     'The site was edited elsewhere. Reload the panel to see the latest version.',
   )
 const invalid = () => fail(400, 'Check the required fields and their lengths.')
-function field(v, limit) {
-  return typeof v === 'string' && v.length <= limit && !v.includes('\0')
-    ? v.trim()
-    : ''
-}
-function validate(kind, x) {
-  if (kind === 'pricing') {
-    const name = field(x.name, 80),
-      tagline = field(x.tagline, 200)
-    if (
-      !name ||
-      !tagline ||
-      !Number.isSafeInteger(x.price) ||
-      x.price < 0 ||
-      x.price > 99999999 ||
-      !Array.isArray(x.items) ||
-      x.items.length < 1 ||
-      x.items.length > 15
-    )
-      return
-    const items = x.items.map((i) => field(i, 160))
-    if (items.every(Boolean))
-      return { name, tagline, items, price: x.price, sample: x.sample === true }
-    return
-  }
-  const text = field(x.text, 1500)
-  if (kind === 'team') {
-    const name = field(x.name, 100),
-      role = field(x.role, 100)
-    if (!name || !role) return
-    const member = { name, role, text }
-    for (const key of ['portfolio', 'instagram', 'linkedin']) {
-      if (x[key] == null || x[key] === '') continue
-      const link = profileUrl(key, x[key])
-      if (!link) return
-      member[key] = link
-    }
-    return member
-  }
-  const title = field(x.title, 100),
-    type = field(x.type, 60)
-  if (!title || !type || type.toLowerCase() === 'all' || !text) return
-  if (kind === 'devices') {
-    const device = { title, type, text, sample: x.sample === true }
-    if (x.specUrl) {
-      const specUrl = profileUrl('portfolio', x.specUrl)
-      if (!specUrl) return
-      device.specUrl = specUrl
-    }
-    return device
-  }
-  let link = field(x.link, 1000)
-  if (link) {
-    try {
-      const url = new URL(link)
-      if (url.protocol !== 'https:' || url.username || url.password) return
-      link = url.href
-    } catch {
-      return
-    }
-  }
-  return { title, type, text, concept: x.concept === true, link }
-}
 export async function change(req, db, media, kind) {
   if (!Object.hasOwn(initialCatalog, kind)) return fail(404, 'Unknown section.')
   if (!['POST', 'PUT', 'DELETE'].includes(req.method))
     return fail(405, 'Unsupported action.')
-  if (!req.headers.get('content-type')?.startsWith('application/json'))
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type') || ''))
     return fail(415, 'Send JSON.')
   const max = 2600000
   if (Number(req.headers.get('content-length')) > max)
@@ -184,7 +121,7 @@ export async function change(req, db, media, kind) {
   let input
   try {
     const reader = req.body.getReader(),
-      decoder = new TextDecoder()
+      decoder = new TextDecoder('utf-8', { fatal: true })
     let raw = '',
       size = 0
     while (true) {
@@ -212,8 +149,17 @@ export async function change(req, db, media, kind) {
   let bytes, asset
   if (deleting) rows.splice(index, 1)
   else {
-    const row = validate(kind, input.entry || {})
-    if (!row) return invalid()
+    if ((input.removeImage !== undefined && typeof input.removeImage !== 'boolean') ||
+        (input.photo !== undefined && typeof input.photo !== 'string') ||
+        (input.entry?.explicitSpecUrl !== undefined && typeof input.entry.explicitSpecUrl !== 'boolean'))
+      return invalid()
+    let row
+    try {
+      row = cleanEntry(kind, input.entry)
+    } catch (error) {
+      if (error instanceof InputError) return fail(400, error.message)
+      throw error
+    }
     row.id = old?.id || crypto.randomUUID()
     if (kind === 'devices') {
       // Infer the binding on the server, never from form metadata.
