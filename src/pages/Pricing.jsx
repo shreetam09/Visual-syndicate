@@ -1,9 +1,10 @@
 import React from 'react'
 import { Check, Plus } from 'lucide-react'
 import { useCatalog, Link, contact, Page } from '../Page'
+import { quotablePackages } from '../inputValidation.js'
 
 export default function Pricing() {
-  const { pricing: packages } = useCatalog()
+  const packages = quotablePackages(useCatalog())
   return (
     <Page
       label="Plan your shoot"

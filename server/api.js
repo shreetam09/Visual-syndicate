@@ -1,7 +1,6 @@
 import { initialCatalog } from '../src/catalog.js'
-import { servicesFor } from '../src/catalogFields.js'
 import { catalog, change, fail, respond } from './studio.js'
-import { cleanEnquiry, cleanSearch, InputError } from '../src/inputValidation.js'
+import { cleanEnquiry, cleanSearch, InputError, servicesFor } from '../src/inputValidation.js'
 
 const attempts = new Map()
 function limited(ip) {

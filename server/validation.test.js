@@ -4,7 +4,8 @@ import { randomBytes } from 'node:crypto'
 import { api } from './api.js'
 import { openPostgres } from './postgres.js'
 import { catalogImage, profileUrl } from '../src/catalogFields.js'
-import { cleanEntry, cleanEnquiry, cleanSearch, InputError } from '../src/inputValidation.js'
+import { cleanEntry, cleanEnquiry, cleanSearch, InputError, quotablePackages, servicesFor } from '../src/inputValidation.js'
+import { initialCatalog } from '../src/catalog.js'
 
 const contact = {
   name: "  D'Souza & ଓଡ଼ିଶା  ",
@@ -32,6 +33,25 @@ test('contact and search keep punctuation, Unicode and line breaks as data', () 
     { email: 'user@example.org\nextra' }, { email: 'a@b..c' }, { brief: '\u0000Invalid brief' },
     { name: '\ud800' }, { service: [] }, { brief: { text: 'This is not a string' } },
   ]) assert.throws(() => cleanEnquiry({ ...contact, ...field }), InputError)
+})
+
+test('Pricing, Contact and the API agree on legacy packages without changing Studio data', async () => {
+  const legacy = '<b>Film</b>'
+  const valid = 'Photo  & Film'
+  const pricing = [legacy, valid, '  Padded ', ''].map(name => ({ name }))
+  const catalog = { ...initialCatalog, pricing }
+  const db = {
+    readCatalog: async () => ({ version: 'legacy', payload: JSON.stringify(catalog) }),
+    insert: async row => assert.equal(row[5], valid),
+  }
+  assert.deepEqual(quotablePackages(catalog), [pricing[1]])
+  assert.deepEqual(servicesFor(catalog), [valid, 'Design', 'Custom project'])
+  const response = await request(db, 'catalog')
+  assert.deepEqual((await response.json()).content.pricing, pricing)
+  for (const service of [legacy, 'Padded']) {
+    assert.equal((await request(db, 'enquiries', { ...contact, service }, 'legacy')).status, 400)
+  }
+  assert.equal((await request(db, 'enquiries', { ...contact, service: valid }, 'legacy')).status, 201)
 })
 
 test('Studio rejects invalid optional fields, invalid flags and non-text content', () => {
@@ -63,6 +83,9 @@ test('Studio rejects invalid optional fields, invalid flags and non-text content
 })
 
 test('only valid web destinations and local catalogue images render', () => {
+  const boundary = 'https://example.org/'.padEnd(1000, 'a')
+  assert.equal(profileUrl('portfolio', boundary), boundary)
+  assert.equal(profileUrl('portfolio', boundary + 'a'), null)
   for (const address of [
     'javascript:', 'data:text/plain,example', '//example.org', 'http://example.org',
     'https://user@example.org', 'https://example.org/<b>', 'https://example.org/\t',

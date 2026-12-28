@@ -1,12 +1,3 @@
-export const servicesFor = (catalog) =>
-  Array.from(
-    new Set([
-      ...catalog.pricing.map((p) => p.name),
-      'Design',
-      'Custom project',
-    ]),
-  )
-
 export function profileUrl(key, value) {
   if (typeof value !== 'string' || value.length > 1000 ||
       !/^https:\/\/[^/?#\\]/i.test(value) ||

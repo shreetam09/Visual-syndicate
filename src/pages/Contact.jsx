@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Check, Plus, MapPin } from 'lucide-react'
-import { servicesFor } from '../catalogFields.js'
-import { cleanEnquiry, InputError } from '../inputValidation.js'
+import { cleanEnquiry, InputError, servicesFor } from '../inputValidation.js'
 import { useCatalog, Eyebrow } from '../Page'
 import ParticleVoid from '../ParticleVoid'
 
@@ -117,7 +116,7 @@ export default function Contact() {
                 Select a service
               </option>
               {services.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>{s}</option>
               ))}
             </select>
           </label>

@@ -24,6 +24,26 @@ export function cleanSearch(value) {
   return text(value, 'Search', 100, { optional: true })
 }
 
+const packageName = value => text(value, 'Package name', 80)
+
+// Keep legacy labels editable in Studio, but only advertise packages that
+// can round-trip unchanged through the quote form and the enquiry API.
+export function quotablePackages(catalog) {
+  return catalog.pricing.filter(({ name }) => {
+    try {
+      return packageName(name) === name
+    } catch (error) {
+      if (error instanceof InputError) return false
+      throw error
+    }
+  })
+}
+
+export function servicesFor(catalog) {
+  const names = quotablePackages(catalog).map(pkg => pkg.name)
+  return [...new Set([...names, 'Design', 'Custom project'])]
+}
+
 export function cleanEnquiry(input) {
   const name = text(input?.name, 'Name', 100)
   const email = text(input?.email, 'Email', 254)
@@ -58,7 +78,7 @@ export function cleanEntry(kind, input) {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new InputError('Invalid entry.')
   if (kind === 'pricing') {
-    const name = text(input.name, 'Package name', 80)
+    const name = packageName(input.name)
     const tagline = text(input.tagline, 'Short description', 200)
     const { price, items } = input
     if (!Number.isSafeInteger(price) || price < 0 || price > 99999999)
