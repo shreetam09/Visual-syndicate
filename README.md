@@ -83,6 +83,8 @@ For a public deployment create a PostgreSQL database and set DATABASE_URL in you
 
 Check package names in Studio after upgrading. Pricing and Contact hide packages whose names fail the current plain-text rules. To restore one, edit the name in Studio and save it. The original record stays in the database until you edit it.
 
+If a visitor already has an old quote form open, a retired service may still be selected. The API rejects that selection and prompts them to choose **Custom project** and send again. The form retains their brief. Only a successful submission creates an enquiry.
+
 For a restricted runtime role, have the database owner provision the tables and the `enquiries_created` index from `server/schema.sql` before startup. On an existing installation the table owner must also run `ALTER TABLE studio ADD COLUMN IF NOT EXISTS gear text` once. Grant the runtime role schema usage, SELECT and INSERT on `enquiries`, and SELECT, INSERT and UPDATE on `studio`, including `gear` for column-specific grants. With those objects in place startup skips schema changes and checks all three permissions on `studio.gear`. Verify a catalogue read and a disposable Studio edit with the runtime role on staging before switching traffic.
 
 Include `studio.gear` in backups. It holds specification links, model associations for renamed Ronin entries and additional built-in equipment when the main catalogue would exceed 1,500,000 bytes.

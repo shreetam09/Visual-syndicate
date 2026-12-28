@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Check, Plus, MapPin } from 'lucide-react'
-import { cleanEnquiry, InputError, servicesFor } from '../inputValidation.js'
+import { cleanEnquiry, InputError, servicesFor, unavailableService } from '../inputValidation.js'
 import { useCatalog, Eyebrow } from '../Page'
 import ParticleVoid from '../ParticleVoid'
 
@@ -24,7 +24,7 @@ export default function Contact() {
     setError('')
     try {
       const data = cleanEnquiry(Object.fromEntries(new FormData(e.currentTarget)))
-      if (!services.includes(data.service)) throw new InputError('Choose an available service.')
+      if (!services.includes(data.service)) throw new InputError(unavailableService)
       const res = await fetch('/api/enquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

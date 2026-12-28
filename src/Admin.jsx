@@ -21,7 +21,7 @@ import './admin.css'
 import Overlay from './AdminOverlay'
 import Editor from './AdminEditor'
 import { catalogImage } from './catalogFields.js'
-import { cleanSearch, InputError } from './inputValidation.js'
+import { cleanSearch, InputError, studioKey } from './inputValidation.js'
 
 const sections = {
   enquiries: ['Enquiries', Inbox],
@@ -379,8 +379,8 @@ export default function Admin({ Brand, catalog, setCatalog, offline }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                const key = new FormData(e.currentTarget).get('key').trim()
-                if (!/^[\x20-\x7e]{32,512}$/.test(key)) {
+                const key = studioKey(new FormData(e.currentTarget).get('key'))
+                if (!key) {
                   setError('Enter the admin key from the server environment.')
                   return
                 }
@@ -393,7 +393,6 @@ export default function Admin({ Brand, catalog, setCatalog, offline }) {
                   type="password"
                   name="key"
                   required
-                  maxLength={512}
                   autoComplete="current-password"
                 />
               </label>

@@ -24,6 +24,14 @@ export function cleanSearch(value) {
   return text(value, 'Search', 100, { optional: true })
 }
 
+// The HTTP header can carry Latin-1 bytes and internal horizontal tabs.
+// Only strip the surrounding whitespace that the transport strips.
+export function studioKey(value) {
+  if (typeof value !== 'string') return null
+  const key = value.replace(/^[ \t]+|[ \t]+$/g, '')
+  return /^[\t\x20-\x7e\x80-\xff]{32,512}$/.test(key) ? key : null
+}
+
 const packageName = value => text(value, 'Package name', 80)
 
 // Keep legacy labels editable in Studio, but only advertise packages that
@@ -44,10 +52,20 @@ export function servicesFor(catalog) {
   return [...new Set([...names, 'Design', 'Custom project'])]
 }
 
+export const unavailableService =
+  'This service is unavailable. Choose Custom project and send your brief again.'
+
 export function cleanEnquiry(input) {
   const name = text(input?.name, 'Name', 100)
   const email = text(input?.email, 'Email', 254)
-  const service = text(input?.service, 'Service', 80)
+  let service
+  try {
+    service = text(input?.service, 'Service', 80)
+  } catch (error) {
+    // A form opened before a catalogue update may offer an obsolete label.
+    if (error instanceof InputError) throw new InputError(unavailableService)
+    throw error
+  }
   const brief = text(input?.brief, 'Project brief', 3000, { multiline: true })
   const [local, domain, ...extra] = email.split('@')
   const labels = domain?.split('.')

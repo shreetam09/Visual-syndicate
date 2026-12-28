@@ -1,6 +1,6 @@
 import { initialCatalog } from '../src/catalog.js'
 import { catalog, change, fail, respond } from './studio.js'
-import { cleanEnquiry, cleanSearch, InputError, servicesFor } from '../src/inputValidation.js'
+import { cleanEnquiry, cleanSearch, InputError, servicesFor, unavailableService } from '../src/inputValidation.js'
 
 const attempts = new Map()
 function limited(ip) {
@@ -125,7 +125,7 @@ export async function api(
     const services = servicesFor(
       db?.readCatalog ? (await catalog(db)).content : initialCatalog,
     )
-    if (!services.includes(service)) return fail(400, 'Choose an available service.')
+    if (!services.includes(service)) return fail(400, unavailableService)
     const id = crypto.randomUUID(),
       created = new Date().toISOString()
     await db.insert([id, created, owner, name, email, service, brief])

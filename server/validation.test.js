@@ -4,7 +4,9 @@ import { randomBytes } from 'node:crypto'
 import { api } from './api.js'
 import { openPostgres } from './postgres.js'
 import { catalogImage, profileUrl } from '../src/catalogFields.js'
-import { cleanEntry, cleanEnquiry, cleanSearch, InputError, quotablePackages, servicesFor } from '../src/inputValidation.js'
+import {
+  cleanEntry, cleanEnquiry, cleanSearch, InputError, quotablePackages, servicesFor, studioKey,
+} from '../src/inputValidation.js'
 import { initialCatalog } from '../src/catalog.js'
 
 const contact = {
@@ -35,6 +37,19 @@ test('contact and search keep punctuation, Unicode and line breaks as data', () 
   ]) assert.throws(() => cleanEnquiry({ ...contact, ...field }), InputError)
 })
 
+test('Studio preserves existing header-compatible credentials and rejects invalid headers', async () => {
+  const legacy = key + 'é'
+  assert.equal(studioKey(' ' + legacy + '\t'), legacy)
+  assert.equal(studioKey(key.repeat(8)), key.repeat(8))
+  for (const value of [key.slice(0, 31), key.repeat(9), key + '\n', key + '\0', key + '€'])
+    assert.equal(studioKey(value), null)
+  const req = new Request('https://studio.test/api/admin/session', {
+    method: 'POST',
+    headers: { 'X-Studio-Request': '1', 'X-API-Key': studioKey(legacy) },
+  })
+  assert.equal((await api(req, { db: {}, adminKey: legacy, ip: 'legacy-key' })).status, 200)
+})
+
 test('Pricing, Contact and the API agree on legacy packages without changing Studio data', async () => {
   const legacy = '<b>Film</b>'
   const valid = 'Photo  & Film'
@@ -49,7 +64,9 @@ test('Pricing, Contact and the API agree on legacy packages without changing Stu
   const response = await request(db, 'catalog')
   assert.deepEqual((await response.json()).content.pricing, pricing)
   for (const service of [legacy, 'Padded']) {
-    assert.equal((await request(db, 'enquiries', { ...contact, service }, 'legacy')).status, 400)
+    const rejected = await request(db, 'enquiries', { ...contact, service }, 'legacy')
+    assert.equal(rejected.status, 400)
+    assert.match((await rejected.json()).error, /Choose Custom project/)
   }
   assert.equal((await request(db, 'enquiries', { ...contact, service: valid }, 'legacy')).status, 201)
 })
